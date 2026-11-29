@@ -1516,7 +1516,7 @@ enum App
     public const CACHE_PATH = BASE_DIR . 'cache/';
     public const CSS_PLAYER_VERSION = '3.4.0';
     public const DATA_PATH = BASE_DIR . 'resources/data/';
-    public const DB_VERSION = 102;
+    public const DB_VERSION = 103;
     public const GEOIP_PATH = self::DATA_PATH . 'geoip/';
     public const GIGABYTES = 1073741824;
     public const IMAGES_BASEURL = self::UPLOADS_BASEURL . 'images/';
@@ -3950,6 +3950,10 @@ abstract class ModelHelper
     protected string $findByMultipleCacheTag = 'findByMultiple_';
     protected string $getNumRowsCacheTag = 'getNumRows_';
     protected string $getTotalRowsCacheTag = 'getTotalRows_';
+    /**
+     * Rows touched by the last write; 0 means the criteria matched nothing.
+     */
+    protected int $lastAffectedRows = 0;
     protected int $maxAttempts = 3;
     protected ?\PDO $pdoRead;
     protected ?\PDO $pdoWrite;
@@ -4983,6 +4987,18 @@ final class VideoHashMigration extends \GDPlayer\Database\MySQL\Migrate
      * @return self fluent instance
      */
     public function build(): self
+    {
+    }
+    /**
+     * Drop duplicate (host, host_id) rows before the unique index is created.
+     *
+     * Keeps the lowest id so references already stored in stream URLs stay valid. Comparison uses
+     * the full column value, not the 255-character index prefix: the prefix limit is an index
+     * constraint, not a definition of duplicate data.
+     *
+     * @return string[]
+     */
+    public function getAddIndexesQueries(): array
     {
     }
 }
@@ -17422,13 +17438,12 @@ final class SyncAuth
     {
     }
     /**
-     * Tell whether a sync request carries a valid signature (or the deprecated salt param).
+     * Tell whether a sync request carries a valid HMAC signature.
      *
      * @param ServerRequestInterface $request inbound request
-     * @param array<string, mixed>   $queryParams explicit params, for callers that already parsed them
      * @return bool true when the request may be treated as a trusted sync peer
      */
-    public static function isValidRequest(\Psr\Http\Message\ServerRequestInterface $request, array $queryParams = []): bool
+    public static function isValidRequest(\Psr\Http\Message\ServerRequestInterface $request): bool
     {
     }
 }
