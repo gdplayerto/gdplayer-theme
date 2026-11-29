@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.0.2] - 2026-11-27
+## [0.0.2] - 2026-11-29
 
 ### Added
 - Added a reusable price card used on the buy pages.
@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Fixed the pricing cards and pay buttons not matching the theme layout.
+- Fixed dropdown fields not using the site colour for their focus border.
 
 ## [0.0.1] - 2026-08-27
 
