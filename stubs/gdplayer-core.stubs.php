@@ -1188,6 +1188,8 @@ class VideoAjax extends \GDPlayer\Helper\AjaxHelper
  */
 final class VideoExportAjax extends \GDPlayer\Helper\AjaxHelper
 {
+    /** Upper bound on ids per export; each row costs one hosting + subtitle lookup. */
+    private const MAX_EXPORT_IDS = 1000;
     private const MESSAGE_VIDEO_EXPORT_FAIL = 'Video list failed to export';
     private const MESSAGE_VIDEO_EXPORT_SUCCESS = 'The video list has been exported successfully';
     private \GDPlayer\Core\Hosting\Hosting $hosting;
@@ -1796,9 +1798,8 @@ final class Config
 namespace GDPlayer\Console\Commands;
 
 /**
- * CLI command `bg_download_aria2c.php` (F8.1).
+ * CLI command `bg_download_aria2c.php`.
  *
- * Logic moved from `includes/bg_download_aria2c.php` (archived); shim: `resources/bin/bg_download_aria2c.php` (F8.3).
  * Uses no superglobals and never calls `exit` — the caller prints the returned message.
  */
 final class DownloadAria2cCommand
@@ -1812,9 +1813,8 @@ final class DownloadAria2cCommand
 }
 
 /**
- * CLI command `bg_download.php` (F8.1).
+ * CLI command `bg_download.php`.
  *
- * Logic moved from `includes/bg_download.php` (archived); `resources/bin/bg_download.php` = thin shim (F8.3).
  * Uses no superglobals and never calls `exit` — the caller prints the returned message.
  */
 final class DownloadCommand
@@ -1830,9 +1830,8 @@ final class DownloadCommand
 }
 
 /**
- * CLI command `bg_gdrive.php` (F8.1).
+ * CLI command `bg_gdrive.php`.
  *
- * Logic moved as-is from `includes/bg_gdrive.php` (archived); `resources/bin/bg_gdrive.php` = thin shim (F8.3).
  * Uses no superglobals and never calls `exit` — the caller prints the returned message.
  */
 final class GDriveCommand
@@ -1851,9 +1850,8 @@ final class GDriveCommand
 }
 
 /**
- * CLI command `bg_general.php` (F8.1).
+ * CLI command `bg_general.php`.
  *
- * Logic moved from `includes/bg_general.php` (archived); `resources/bin/bg_general.php` = thin shim (F8.3).
  * Uses no superglobals and never calls `exit` — the caller prints the returned message.
  */
 final class GeneralCommand
@@ -1872,9 +1870,8 @@ final class GeneralCommand
 }
 
 /**
- * CLI command `migrate.php` (F8.1) — new entry `resources/migrate.php`, formerly `includes/migrate.php`.
+ * CLI command `migrate.php`.
  *
- * Logic moved as-is from `includes/migrate.php` (archived); `resources/migrate.php` = thin shim (F8.3).
  * Uses no superglobals and never calls `exit` — the caller prints the returned message.
  */
 final class MigrateCommand
@@ -1898,9 +1895,8 @@ final class MigrateCommand
 }
 
 /**
- * CLI command `bg_stats.php` (F8.1).
+ * CLI command `bg_stats.php`.
  *
- * Logic moved as-is from `includes/bg_stats.php` (archived); `resources/bin/bg_stats.php` = thin shim (F8.3).
  * Uses no superglobals and never calls `exit` — the caller prints the returned message.
  */
 final class StatsCommand
@@ -2741,7 +2737,7 @@ final class ParserBootstrap
 }
 
 /**
- * Request-scoped helpers extracted from {@see Parser} (Sonar php:S1200).
+ * Request-scoped helpers for {@see Parser}.
  *
  * Token building, public user id resolution and the `?subs=` subtitle JSON loader do not need
  * the parser state, so they live here instead of widening the Parser dependency graph.
@@ -2903,7 +2899,7 @@ final class ParserSave
 }
 
 /**
- * Collaborators of {@see Parser} (Sonar php:S1820).
+ * Collaborators of {@see Parser}.
  *
  * Created once per parser instance and never replaced, so the semantics are identical to the
  * individual service/model properties it replaces.
@@ -2960,7 +2956,7 @@ final class ParserState
 }
 
 /**
- * Subtitle track collection for {@see Parser} (Sonar php:S1200).
+ * Subtitle track collection for {@see Parser}.
  *
  * Keeps the two subtitle models out of the Parser dependency graph: every method takes and
  * returns plain track arrays, so nothing beyond the rows leaks back into the parser state.
@@ -3194,7 +3190,7 @@ final class PlayerConfigBuilder
 }
 
 /**
- * Behaviour toggles of {@see Player} (Sonar php:S1820).
+ * Behaviour toggles of {@see Player}.
  *
  * Mutable value object filled from the settings row; semantics match the old properties.
  */
@@ -3252,7 +3248,7 @@ final class PlayerPageRenderer
 }
 
 /**
- * Collaborators of {@see Player} (Sonar php:S1820).
+ * Collaborators of {@see Player}.
  *
  * Created once per page render; semantics are identical to the individual service/model
  * properties it replaces.
@@ -3276,7 +3272,7 @@ final class PlayerServices
 }
 
 /**
- * Resolved request/video state of {@see Player} (Sonar php:S1820).
+ * Resolved request/video state of {@see Player}.
  *
  * Mutable value object: the page renderer fills it while resolving the slug.
  */
@@ -3303,7 +3299,7 @@ final class PlayerState
 }
 
 /**
- * Player theme/rendering options of {@see Player} (Sonar php:S1820).
+ * Player theme/rendering options of {@see Player}.
  *
  * Mutable value object: the constructor fills it from the settings row before rendering.
  */
@@ -3454,7 +3450,7 @@ final class Security extends \GDPlayer\Core\Security\SecurityBase
 /**
  * Licensing/signature core of Security: server capability check, token validation, plugin licence.
  *
- * Deliberately split from `Security` (see src/Core/Security.php) so this base file
+ * Separated from `Security` (see src/Core/Security.php) so this base file
  * can be distributed encrypted (ionCube) without also locking the crypto/HMAC API
  * used by themes & plugins.
  */
@@ -3619,9 +3615,7 @@ abstract class SecurityBase
     /**
      * After the key is stored through the admin form: request a token from the server and store it when valid.
      *
-     * This method used to write its own cache entry (bypass door: one call was enough
-     * to mark an instance as licensed). Now the only token source is the server
-     * signature, so a forged key yields no entry at all.
+     * The only token source is the server signature, so a forged key yields no entry at all.
      *
      * @return bool true when a valid server token was stored successfully
      */
@@ -3678,6 +3672,8 @@ final class Conn
     private ?\PDO $pdoRead = null;
     private ?\PDO $pdoWrite = null;
     private static ?\GDPlayer\Database\ConnectionProviderInterface $provider = null;
+    /** One-shot guard: the coroutine-safety warning below is logged once per process. */
+    private static bool $providerWarningLogged = false;
     /**
      * Expose the application info instead of the connection internals when dumping the object.
      *
@@ -4623,8 +4619,7 @@ class Model extends \GDPlayer\Database\ModelHelper
 namespace GDPlayer\Database\MySQL\Migration;
 
 /**
- * Migration builders for the core tables, split from {@see MigrationRegistry} so this class
- * stays under the dependency limit (Sonar php:S1200).
+ * Migration builders for the core tables.
  */
 final class CoreMigrations
 {
@@ -4681,7 +4676,7 @@ final class GDriveDuplicateMigration extends \GDPlayer\Database\MySQL\Migrate
 }
 
 /**
- * Google Drive migration builders, split from {@see MigrationRegistry} (Sonar php:S1200).
+ * Google Drive migration builders.
  */
 final class GDriveMigrations
 {
@@ -4779,10 +4774,8 @@ class MaxmindMigration extends \GDPlayer\Database\MySQL\Migrate
 /**
  * Single source of the migration builders, bound to the write connection.
  *
- * The list used to be duplicated in `Console\Commands\MigrateCommand` and
- * `Database\MigrationQueriesCreator`; both now share it so neither class depends on the
- * 21 migration classes (Sonar php:S1200 — too many class dependencies). The domain builders
- * live in {@see CoreMigrations} and {@see GDriveMigrations} so no single class owns them all.
+ * Domain builders live in {@see CoreMigrations} and {@see GDriveMigrations} so no single
+ * class owns them all.
  */
 final class MigrationRegistry
 {
@@ -4819,8 +4812,7 @@ class PluginMigration extends \GDPlayer\Database\MySQL\Migrate
 /**
  * Migration definition for the `tb_plugin_routes` table.
  *
- * Stores the page routes declared by each active plugin, replacing the legacy
- * `/p/<plugin_folder>/<page>` URL scheme with flat plugin-owned prefixes.
+ * Stores the page routes declared by each active plugin as flat plugin-owned prefixes.
  */
 final class PluginRouteMigration extends \GDPlayer\Database\MySQL\Migrate
 {
@@ -5145,8 +5137,6 @@ final class ExtensionManifest
 
 /**
  * Uninstall hook declared by an extension manifest (`hooks.uninstall`).
- *
- * Replaces the legacy `views/backend/uninstall.php` file that core used to `include_once`.
  */
 interface UninstallHookInterface
 {
@@ -6352,12 +6342,38 @@ final class Request
     {
     }
     /**
+     * Whether a cookie may act as a credential for this request.
+     *
+     * The browser attaches cookies automatically, so a state-changing request must prove it is
+     * same-origin; safe methods (GET/HEAD/OPTIONS) change nothing and stay cookie-authenticated so
+     * ordinary page loads keep working.
+     *
+     * @param ServerRequestInterface|null $request Request to check, server state when null
+     * @return bool true when the cookie may be trusted
+     */
+    public static function isCookieAuthAllowed(?\Psr\Http\Message\ServerRequestInterface $request = null): bool
+    {
+    }
+    /**
      * Detect whether the current request uses HTTPS.
      *
      * @param ServerRequestInterface|null $request
      * @return bool
      */
     public static function isSSL(?\Psr\Http\Message\ServerRequestInterface $request = null): bool
+    {
+    }
+    /**
+     * Whether the request proves it came from this site.
+     *
+     * `Sec-Fetch-Site` wins when present, otherwise `Origin` must match `BASE_URL`. A request
+     * carrying neither header is not a browser cross-site request (browsers always send `Origin`
+     * for cross-site POST), so non-browser clients are left alone.
+     *
+     * @param ServerRequestInterface|null $request Request to check, server state when null
+     * @return bool true when the request is not proven cross-site
+     */
+    public static function isSameOrigin(?\Psr\Http\Message\ServerRequestInterface $request = null): bool
     {
     }
 }
@@ -6465,6 +6481,15 @@ class SourceHelper
 
 final class StringUtil
 {
+    /**
+     * High-ASCII transliteration map, read from the bundled resource on first use.
+     *
+     * Rebuilding it per call costs ~115 us (a file read plus array_filter), which shows up
+     * on every slug generated for a video title.
+     *
+     * @var null|array<string,string>
+     */
+    private static ?array $highAsciiMap = null;
     /**
      * Extract the substring between two literal markers.
      *
@@ -6821,7 +6846,7 @@ abstract class CoreHelper
 }
 
 /**
- * Extraction options/state of {@see CoreHelper} (Sonar php:S1820).
+ * Extraction options/state of {@see CoreHelper}.
  *
  * Mutable value object: extractors keep writing these while resolving sources, exactly like the
  * individual properties it replaces. Defaults are the old property initializers.
@@ -6853,7 +6878,7 @@ final class CoreHelperOptions
 }
 
 /**
- * Collaborators of {@see CoreHelper} (Sonar php:S1820).
+ * Collaborators of {@see CoreHelper}.
  *
  * Every extractor shares the same service set, created once per instance by the base
  * constructor. Properties stay writable because a few extractors replace `config` with their own
@@ -8481,6 +8506,8 @@ class Ytdlp extends \GDPlayer\Helper\Core\CoreHelper
     private bool $ytdlpDisableProxy = false;
     private string $ytdlpError = '';
     private string $ytdlpProxy = '';
+    /** False when the binary no longer matches the hash recorded on first use (SEC-BIN-001). */
+    private bool $ytdlpTrusted = true;
     protected bool $ytdlpDisableCookie = false;
     /** @var string[] $ytdlpOptions */
     protected array $ytdlpOptions = [];
@@ -8649,7 +8676,7 @@ class HttpFactory
  * Carries a ResponseInterface out of code that cannot `return` yet (e.g. a guard inside a view).
  *
  * Used as a bridge until every view becomes a class: the caller throws this exception,
- * the front controller catches it and sends the response. Replaces the `... ; exit;` pattern.
+ * the front controller catches it and sends the response.
  */
 final class HttpResponseException extends \RuntimeException
 {
@@ -8898,7 +8925,7 @@ final class FetchResult
  * needed, reading status/headers/errors, and guaranteeing the handle is always closed —
  * including on failure paths, because worker paths are long-lived.
  *
- * Callers no longer touch cURL handles or CURLINFO_*.
+ * Callers never touch cURL handles or CURLINFO_*.
  */
 final class Fetcher
 {
@@ -9046,8 +9073,8 @@ final class FetcherPool
      * Run every added request and return the results per key.
      *
      * @param int $maxConnections concurrent connection limit (0 = cURL default)
-     * @param null|callable $onTick called on every loop iteration (`fn(): void`) — the legacy path used it
-     *                                to abort the wave mid-flight
+     * @param null|callable $onTick called on every loop iteration (`fn(): void`), used to
+     *                                abort the wave mid-flight
      * @return array<int|string, FetchResult> results per key; keys whose handle could not be created are included
      */
     public function run(int $maxConnections = 0, ?callable $onTick = null): array
@@ -9058,9 +9085,8 @@ final class FetcherPool
 /**
  * Request options (fluent with*()/on*()) plus the cURL transport configuration.
  *
- * Merge of the former `OptionsTrait`, `ApplyTrait` and `TransportTrait` (Batch F in
- * `docs/plan/PLAN-REDUCE-TRAITS.md`): the fluent API keeps `Fetcher` above 20 methods, so one
- * trait carries both halves instead of three. Behaviour is unchanged; the API stays on `Fetcher`.
+ * The fluent API keeps `Fetcher` above 20 methods, so one trait carries both halves and the
+ * public API stays on `Fetcher`.
  *
  * @method list<string> formatHeaders(array<int|string, string> $headers)
  * @method int collectHeader(string $line, array<string, string> $collected)
@@ -9394,7 +9420,7 @@ class ResponseEmitter
      * Guarantee CORS headers on a response built outside {@see createHeaders()}.
      *
      * Single choke point for the kernel: every core response passes through here, so a handler
-     * (or error page) that forgot CORS can no longer produce a browser-blocking reply.
+     * (or error page) that forgot CORS cannot produce a browser-blocking reply.
      *
      * @param ResponseInterface $response response to complete
      * @return ResponseInterface response with CORS headers when they are missing
@@ -9405,8 +9431,8 @@ class ResponseEmitter
     /**
      * Apply the same default header set as {@see createHeaders()} to a response.
      *
-     * Used by new code (controllers) so headers (Cache-Control + CORS) match the
-     * legacy path, without calling header() directly.
+     * Used by controllers so headers (Cache-Control + CORS) match {@see createHeaders()},
+     * without calling header() directly.
      *
      * @param ResponseInterface $response base response
      * @param bool $enableCache true for responses that may be cached
@@ -9482,7 +9508,7 @@ class ResponseEmitter
     {
     }
     /**
-     * Send the response through the SAPI emitter (legacy caller compatibility).
+     * Send the response through the SAPI emitter.
      *
      * New code uses {@see SapiEmitter}.
      *
@@ -9534,8 +9560,8 @@ class ResponseEmitter
     /**
      * Side-effect-free 302 redirect response (or 404 when the URL is empty).
      *
-     * Used by new code that returns a response; {@see redirect()} (which calls exit)
-     * stays until all its legacy callers are migrated.
+     * Used by new code that returns a response; {@see redirect()} remains for callers
+     * that cannot return.
      *
      * @param string $newURL target URL
      * @return ResponseInterface ready-to-send redirect response
@@ -10636,11 +10662,13 @@ enum AuthMailText : string
      * Success message body shown after the confirmation email is sent.
      *
      * The value is empty because the text is long: it is assembled in message() so every
-     * line stays within 120 columns without adjacent string concatenation (Sonar S2005).
+     * line stays within 120 columns without adjacent string concatenation.
      */
     case ConfirmationBody = '';
     /** Message shown when the email address is not registered. */
     case NotRegistered = 'The account is not registered';
+    /** One generic answer for the reset request, whether or not the account exists. */
+    case ResetRequested = 'If the account exists, the reset instructions have been sent.';
     /** Message shown when the reset token expired or was tampered with. */
     case ResetTokenInvalid = 'The reset link is invalid or has expired. Please request a new one.';
     /** Confirmation email subject format: (site name, recipient name). */
@@ -10681,6 +10709,12 @@ namespace GDPlayer\Modules\Auth\Services;
  */
 final class LoginService
 {
+    /** One generic message for every credential mismatch: no user enumeration (SEC-AUTH-002). */
+    private const CREDENTIALS_MESSAGE = 'Incorrect username or password! Try again';
+    /** Window for {@see self::MAX_FAILED_ATTEMPTS}, in seconds. */
+    private const FAILED_ATTEMPTS_WINDOW = 900;
+    /** Failed attempts allowed per username before the form refuses to check a password. */
+    private const MAX_FAILED_ATTEMPTS = 5;
     public function __construct(private \Psr\Http\Message\ServerRequestInterface $request, private \GDPlayer\Modules\Auth\Services\MailConfirmation $mail = new \GDPlayer\Modules\Auth\Services\MailConfirmation())
     {
     }
@@ -10917,6 +10951,8 @@ final class RegisterService
  */
 final class ResetService
 {
+    /** Cache prefix marking a reset token as already consumed (SEC-AUTH-003). */
+    private const USED_PREFIX = 'reset_used_';
     public function __construct(private \Psr\Http\Message\ServerRequestInterface $request, private \GDPlayer\Modules\Auth\Services\MailConfirmation $mail = new \GDPlayer\Modules\Auth\Services\MailConfirmation())
     {
     }
@@ -10945,12 +10981,14 @@ final class ResetService
     {
     }
     /**
-     * Save branch: store a new password through a valid token.
+     * Save branch: store a new password through a valid, unused token.
      *
-     * @param array<string,mixed> $body form data
+     * @param array<string,mixed> $body    form data
+     * @param string              $token   raw reset token from the URL
+     * @param int                 $expires token expiry (unix) taken from the token
      * @return string|ResponseInterface HTML alert, or redirect response
      */
-    public function handleResetSave(array $body, \GDPlayer\Service\Login $login, \GDPlayer\Model\User $users, string $email): string|\Psr\Http\Message\ResponseInterface
+    public function handleResetSave(array $body, \GDPlayer\Service\Login $login, \GDPlayer\Model\User $users, string $email, string $token = '', int $expires = 0): string|\Psr\Http\Message\ResponseInterface
     {
     }
     /**
@@ -10959,7 +10997,7 @@ final class ResetService
      * @param array<string,mixed> $body form data
      * @return string|ResponseInterface HTML alert, or redirect response
      */
-    public function handleResetSubmit(array $body, \GDPlayer\Config\Config $config, \GDPlayer\Service\Login $login, \GDPlayer\External\Mailer $mailer, \GDPlayer\Core\Security\Security $security, \GDPlayer\Model\User $users, string $email): string|\Psr\Http\Message\ResponseInterface
+    public function handleResetSubmit(array $body, \GDPlayer\Service\Login $login, \GDPlayer\External\Mailer $mailer, \GDPlayer\Model\User $users, string $email, string $token = '', int $expires = 0): string|\Psr\Http\Message\ResponseInterface
     {
     }
     /**
@@ -12573,9 +12611,8 @@ final class PosterController extends \GDPlayer\View\AbstractView
  * Body & headers are sent directly by {@see Master}/{@see Stream}, so it does not
  * use output buffering (see AbstractView::isBufferingOutput()).
  *
- * Runtime override (F7.3): when an engine plugin is active (Swoole = `2`, RoadRunner = `3`), segment/TS/video
- * requests are redirected to that engine when alive (previously `PluginManager::redirectEngineAlive`), so those
- * plugin view files are no longer invoked.
+ * Runtime override: when an engine plugin is active (Swoole = `2`, RoadRunner = `3`), segment/TS/video
+ * requests are redirected to that engine when alive, so those plugin view files are not invoked.
  *
  * Playlists are NOT rewritten here: the parsers write the active engine slug themselves
  * ({@see HLSParser::tsSeparator()}, {@see MPDParser::segSeparator()}),
@@ -12626,7 +12663,7 @@ final class SubtitleAjaxController extends \GDPlayer\Modules\AbstractAjaxControl
     private const MESSAGE_DELETE_FAIL = 'The subtitle file failed to delete';
     private const MESSAGE_DELETE_SUCCESS = 'The subtitle file has been successfully deleted';
     private const MESSAGE_NOT_FOUND = \GDPlayer\Modules\AjaxCatalog::MESSAGE_NOT_FOUND;
-    protected const ACTIONS = ['createSearchQuery', 'delete', 'getHosts', 'migrate', 'rename', 'uploadSubtitle'];
+    protected const ACTIONS = ['delete', 'getHosts', 'migrate', 'rename', 'uploadSubtitle'];
     protected const HAS_LIST = true;
     protected const LOG_DENIED_ACTION = 'Non-admin access denied to Subtitle';
     protected const MESSAGE_FILE_UPLOAD_FAIL = \GDPlayer\Modules\AjaxCatalog::MESSAGE_FILE_UPLOAD_FAIL;
@@ -12928,8 +12965,6 @@ final class MigrationController extends \GDPlayer\View\AbstractView
 
 /**
  * Assets of the migration endpoint UI: the query queue file name and the migration page HTML.
- *
- * The page is split into two files (rule php:S2042) and reassembled here.
  */
 final class MigrationUi
 {
@@ -13268,7 +13303,7 @@ final class UserAjaxController extends \GDPlayer\Modules\AbstractAjaxController
     private const MESSAGE_USERNAME_USED = 'The username is already in use by another user';
     private const MESSAGE_USER_ID_EMPTY = 'User ID is required';
     private const MESSAGE_USER_NOT_EXISTS = 'User ID does not exists';
-    protected const ACTIONS = ['createSearchQuery', 'delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'];
+    protected const ACTIONS = ['delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'];
     protected const HAS_LIST = true;
     protected const LOG_DENIED_ACTION = 'Non-admin access denied to User';
     protected const REQUIRE_ADMIN = true;
@@ -13770,6 +13805,8 @@ final class VideoController extends \GDPlayer\View\AbstractView
  */
 final class VideoExportAjaxController extends \GDPlayer\Modules\AbstractAjaxController
 {
+    /** Upper bound on ids per export; each row costs one hosting + subtitle lookup. */
+    private const MAX_EXPORT_IDS = 1000;
     private const MESSAGE_VIDEO_EXPORT_FAIL = 'Video list failed to export';
     private const MESSAGE_VIDEO_EXPORT_SUCCESS = 'The video list has been exported successfully';
     protected const ACTIONS = ['exportAsCSV'];
@@ -14167,7 +14204,7 @@ final class AjaxRouteTable
      *
      * @var array<string, array{0: class-string<AbstractAjaxController>, 1: string[], 2: bool}>
      */
-    public const AJAX_REST_MODULES = ['/administrator/ajax/admin-api' => [\GDPlayer\Modules\System\Controllers\AdminApiController::class, ['clearLoadBalancer', 'clearVideoCache', 'serverStatus'], false], '/administrator/ajax/dashboard' => [\GDPlayer\Modules\Dashboard\Controllers\DashboardAjaxController::class, ['popularASN', 'popularBrowsers', 'popularCountries', 'popularVideos', 'recentVideos', 'serversStatus', 'videosStatus', 'views'], false], '/administrator/ajax/gdrive-accounts' => [\GDPlayer\Modules\GDrive\Controllers\GDriveAccountAjaxController::class, ['delete', 'updateBypass', 'updateStatus'], true], '/administrator/ajax/gdrive-backup-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveMirrorAjaxController::class, ['delete'], true], '/administrator/ajax/gdrive-backup-queue' => [\GDPlayer\Modules\GDrive\Controllers\GDriveQueueAjaxController::class, ['copy', 'delete'], true], '/administrator/ajax/gdrive-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveFileAjaxController::class, ['createDataList', 'createNewFolder', 'delete', 'deleteMirror', 'gdriveImport', 'getSharedDrives', 'removeDuplicateFiles', 'removeDuplicateFilesByData', 'renameFileFolder', 'updateStatus'], true], '/administrator/ajax/load-balancers' => [\GDPlayer\Modules\LoadBalancers\Controllers\LoadBalancerAjaxController::class, ['delete', 'updateStatus'], true], '/administrator/ajax/profile' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['createSearchQuery', 'delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/administrator/ajax/public' => [\GDPlayer\Modules\PublicEndpoint\Controllers\PublicAjaxController::class, ['checkEmail', 'checkUsername', 'clearVideoCache', 'createPlayer', 'gdriveBypassLimit', 'getLoadBalancerList', 'isPublicRequestValid', 'saveBulkProcess', 'statCounter'], false], '/administrator/ajax/sessions' => [\GDPlayer\Modules\Sessions\Controllers\SessionAjaxController::class, ['delete'], true], '/administrator/ajax/settings' => [\GDPlayer\Modules\Settings\Controllers\SettingAjaxController::class, ['clearAllCache', 'clearHtmlCache', 'clearLoadBalancer', 'clearSettingsCache', 'clearVideosCache', 'clearVideosFiles', 'createCustomVast', 'hasDeletedCacheTmpDir', 'deleteCustomVast', 'disableBlacklistedVideos', 'getDependencies', 'hideExtDialog', 'resetHosts', 'saveLicense'], false], '/administrator/ajax/subtitles' => [\GDPlayer\Modules\Subtitles\Controllers\SubtitleAjaxController::class, ['createSearchQuery', 'delete', 'getHosts', 'migrate', 'rename', 'uploadSubtitle'], true], '/administrator/ajax/users' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['createSearchQuery', 'delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/administrator/ajax/videos' => [\GDPlayer\Modules\Videos\Controllers\VideoAjaxController::class, ['delete', 'deleteByHostnames', 'deleteSubtitle', 'dmcaTakedown', 'editSubtitle', 'getAlternatives', 'getServer', 'getSubtitles', 'removePoster', 'rename', 'renameMulti', 'searchSubtitles', 'updateStatus'], true], '/administrator/ajax/videos-export' => [\GDPlayer\Modules\Videos\Controllers\VideoExportAjaxController::class, ['exportAsCSV'], false], '/administrator/ajax/videos-import' => [\GDPlayer\Modules\Videos\Controllers\VideoImportAjaxController::class, ['importVideosBatch'], false]];
+    public const AJAX_REST_MODULES = ['/administrator/ajax/admin-api' => [\GDPlayer\Modules\System\Controllers\AdminApiController::class, ['clearLoadBalancer', 'clearVideoCache', 'serverStatus'], false], '/administrator/ajax/dashboard' => [\GDPlayer\Modules\Dashboard\Controllers\DashboardAjaxController::class, ['popularASN', 'popularBrowsers', 'popularCountries', 'popularVideos', 'recentVideos', 'serversStatus', 'videosStatus', 'views'], false], '/administrator/ajax/gdrive-accounts' => [\GDPlayer\Modules\GDrive\Controllers\GDriveAccountAjaxController::class, ['delete', 'updateBypass', 'updateStatus'], true], '/administrator/ajax/gdrive-backup-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveMirrorAjaxController::class, ['delete'], true], '/administrator/ajax/gdrive-backup-queue' => [\GDPlayer\Modules\GDrive\Controllers\GDriveQueueAjaxController::class, ['copy', 'delete'], true], '/administrator/ajax/gdrive-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveFileAjaxController::class, ['createDataList', 'createNewFolder', 'delete', 'deleteMirror', 'gdriveImport', 'getSharedDrives', 'removeDuplicateFiles', 'removeDuplicateFilesByData', 'renameFileFolder', 'updateStatus'], true], '/administrator/ajax/load-balancers' => [\GDPlayer\Modules\LoadBalancers\Controllers\LoadBalancerAjaxController::class, ['delete', 'updateStatus'], true], '/administrator/ajax/profile' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/administrator/ajax/public' => [\GDPlayer\Modules\PublicEndpoint\Controllers\PublicAjaxController::class, ['checkEmail', 'checkUsername', 'clearVideoCache', 'createPlayer', 'gdriveBypassLimit', 'getLoadBalancerList', 'isPublicRequestValid', 'saveBulkProcess', 'statCounter'], false], '/administrator/ajax/sessions' => [\GDPlayer\Modules\Sessions\Controllers\SessionAjaxController::class, ['delete'], true], '/administrator/ajax/settings' => [\GDPlayer\Modules\Settings\Controllers\SettingAjaxController::class, ['clearAllCache', 'clearHtmlCache', 'clearLoadBalancer', 'clearSettingsCache', 'clearVideosCache', 'clearVideosFiles', 'createCustomVast', 'hasDeletedCacheTmpDir', 'deleteCustomVast', 'disableBlacklistedVideos', 'getDependencies', 'hideExtDialog', 'resetHosts', 'saveLicense'], false], '/administrator/ajax/subtitles' => [\GDPlayer\Modules\Subtitles\Controllers\SubtitleAjaxController::class, ['delete', 'getHosts', 'migrate', 'rename', 'uploadSubtitle'], true], '/administrator/ajax/users' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/administrator/ajax/videos' => [\GDPlayer\Modules\Videos\Controllers\VideoAjaxController::class, ['delete', 'deleteByHostnames', 'deleteSubtitle', 'dmcaTakedown', 'editSubtitle', 'getAlternatives', 'getServer', 'getSubtitles', 'removePoster', 'rename', 'renameMulti', 'searchSubtitles', 'updateStatus'], true], '/administrator/ajax/videos-export' => [\GDPlayer\Modules\Videos\Controllers\VideoExportAjaxController::class, ['exportAsCSV'], false], '/administrator/ajax/videos-import' => [\GDPlayer\Modules\Videos\Controllers\VideoImportAjaxController::class, ['importVideosBatch'], false]];
 }
 
 /**
@@ -14224,6 +14261,13 @@ final class RouteHandlerFactory
  */
 final class RouteRegistrarAdmin
 {
+    /**
+     * Action-name prefixes whose GET route is refused: a GET must never change state
+     * (SEC-CSRF-001). Verb-based, so a new destructive action is covered without touching this file.
+     *
+     * @var string[]
+     */
+    private const MUTATING_PREFIXES = ['delete', 'remove', 'rename', 'update', 'edit', 'save', 'import', 'migrate', 'reset', 'clear', 'create', 'copy', 'disable', 'hide', 'upload', 'dmca', 'send', 'set', 'drop', 'add', 'insert'];
     /**
      * Register the administrator endpoints that share the full admin middleware: the settings and
      * theme sync routes, the gdrive file manager and the plugin list/status/uninstall actions.
@@ -14437,7 +14481,7 @@ final class RouteTable
         '/poster',
         '/filmstrip',
         // Streaming slugs: their sub-paths belong to the router too (the legacy views only
-        // inspect the first segment, and plugin override views used to handle /stream-ts/<x>) — F7.3.
+        // inspect the first segment).
         '/hls',
         '/mpd',
         '/stream-seg',
@@ -14602,16 +14646,15 @@ namespace GDPlayer\Routing\Middleware;
 /**
  * Login required; admin (role 0) for routes that need full rights.
  *
- * Replaces the `Views::adminValidation(); exit;` pattern inside views: middleware returns
- * a 401/403 response, so the request path never kills the worker.
+ * Middleware returns a 401/403 response, so the request path never kills the worker.
  */
 final class AdminAuthMiddleware implements \Psr\Http\Server\MiddlewareInterface
 {
     /**
-     * Sync routes that authenticate themselves via the `secure` parameter (= SECURE_SALT),
+     * Sync routes that authenticate themselves with the signed `X-GD-Sync` header,
      * because the caller is this same instance via cron/CLI without an admin cookie
-     * (`ThemeManager`/`PluginManager::getSyncDownloadUrl()`). The salt is re-verified in the controller;
-     * without this exception, cron always gets a 401 and theme/plugin sync fails.
+     * (`ThemeManager`/`PluginManager::getSyncDownloadUrl()`). The signature is re-verified in the
+     * controller; without this exception, cron always gets a 401 and theme/plugin sync fails.
      *
      * @var string[]
      */
@@ -14664,8 +14707,7 @@ final class AjaxAuthMiddleware implements \Psr\Http\Server\MiddlewareInterface
 /**
  * CORS headers for every Ajax endpoint (one place, not per controller).
  *
- * Header values match what Helper\AjaxHelper::handle() used to send (origin from the
- * main_site configuration, or '*' when validation is disabled).
+ * Header values: origin from the `main_site` configuration, or '*' when validation is disabled.
  */
 final class AjaxCorsMiddleware implements \Psr\Http\Server\MiddlewareInterface
 {
@@ -14832,6 +14874,19 @@ final class Login
      * @return array<string, mixed>
      */
     public function __debugInfo(): array
+    {
+    }
+    /**
+     * Count failed login rows recorded for one username inside a time window.
+     *
+     * {@see saveLoginFailed()} stores failures with an empty token, which is what keeps them
+     * apart from real sessions. The login form uses this as its brute-force budget.
+     *
+     * @param string $username attempted username or email
+     * @param int $window look-back window in seconds
+     * @return int failed attempts inside the window
+     */
+    public function countRecentFailures(string $username, int $window = 900): int
     {
     }
     /**
@@ -15491,6 +15546,18 @@ class ProcessControl
      * @return int[]
      */
     public function stopProcessByPath(string $workingPath): array
+    {
+    }
+    /**
+     * Stop several programs with one process-table scan.
+     *
+     * One PowerShell enumeration replaces one per name: `killBrowsers()` passes 23 names,
+     * which cost ~29 s when each name scanned the table and signalled its own matches.
+     *
+     * @param string[] $scriptNames script base names or command-line fragments
+     * @return array<string,int[]> matched PIDs per name (empty when nothing matched)
+     */
+    public function stopProcessesByName(array $scriptNames): array
     {
     }
 }
@@ -16953,9 +17020,8 @@ final class PluginManagerException extends \RuntimeException
 /**
  * Resolves plugin-owned admin pages and uninstall hooks from `plugin.json`.
  *
- * The request path no longer includes `views/backend/*.php`: pages are declared as
- * `pages.backend.<page>` and the uninstall hook as `hooks.uninstall`, both class names
- * loaded through the extension PSR-4 autoloader.
+ * Pages are declared as `pages.backend.<page>` and the uninstall hook as `hooks.uninstall`,
+ * both class names loaded through the extension PSR-4 autoloader.
  */
 final class PluginPageRegistry
 {
@@ -17331,6 +17397,43 @@ final class ServerConfigManager
 namespace GDPlayer\Service\Sync;
 
 /**
+ * Replaces the `&secure=SECURE_SALT` query parameter (SEC-SECRET-002): the salt is a shared
+ * key, so it must never travel in a URL that lands in access logs, proxy logs or Referer.
+ *
+ * Sender: {@see headers()} signs `<ts><nonce>` with SECURE_SALT.
+ * Receiver: {@see isValidRequest()} checks the signature within a 5 minute window.
+ *
+ * The legacy `secure` query parameter is still accepted (deprecated) so an instance can be
+ * upgraded before the main site it pulls from. Knowing that parameter already means knowing
+ * the salt, which is enough to forge {@see headers()} — the fallback adds no new exposure.
+ */
+final class SyncAuth
+{
+    /** Accepted clock skew for a signature, in seconds. */
+    private const WINDOW = 300;
+    /** Header carrying `ts=<unix>&nc=<hex>&sg=<hmac-sha256>`. */
+    public const HEADER = 'X-GD-Sync';
+    /**
+     * Signature headers for one outbound sync request.
+     *
+     * @return list<string> ready-to-use `Name: value` header lines
+     */
+    public static function headers(): array
+    {
+    }
+    /**
+     * Tell whether a sync request carries a valid signature (or the deprecated salt param).
+     *
+     * @param ServerRequestInterface $request inbound request
+     * @param array<string, mixed>   $queryParams explicit params, for callers that already parsed them
+     * @return bool true when the request may be treated as a trusted sync peer
+     */
+    public static function isValidRequest(\Psr\Http\Message\ServerRequestInterface $request, array $queryParams = []): bool
+    {
+    }
+}
+
+/**
  * The part of the sync protocol that is identical for themes and plugins.
  */
 final class SyncDownloader
@@ -17344,9 +17447,10 @@ final class SyncDownloader
      * @param string               $lockBase base path of the lock/log file
      * @param string               $kind     plugin|theme
      * @param array<string, mixed> $context  log context
+     * @param list<string>         $headers  extra request headers (sync signature)
      * @return string|false
      */
-    public static function fetchArchive(string $link, string $zipPath, string $lockBase, string $kind, array $context): string|false
+    public static function fetchArchive(string $link, string $zipPath, string $lockBase, string $kind, array $context, array $headers = []): string|false
     {
     }
     /**
@@ -17355,9 +17459,10 @@ final class SyncDownloader
      * @param string               $url     `ping` action URL
      * @param string               $kind    plugin|theme (for log messages)
      * @param array<string, mixed> $context log context
+     * @param list<string>         $headers extra request headers (sync signature)
      * @return string|false stamp, or false when it fails / is not valid
      */
-    public static function fetchStampFromSource(string $url, string $kind, array $context): string|false
+    public static function fetchStampFromSource(string $url, string $kind, array $context, array $headers = []): string|false
     {
     }
     /**
@@ -17372,9 +17477,10 @@ final class SyncDownloader
      * @param string $logFile
      * @param string $targetType
      * @param array<string, mixed> $context
+     * @param list<string> $headers extra request headers (sync signature)
      * @return string|false
      */
-    public static function performDownload(string $link, string $zipPath, string $logFile, string $targetType = 'plugin', array $context = []): string|false
+    public static function performDownload(string $link, string $zipPath, string $logFile, string $targetType = 'plugin', array $context = [], array $headers = []): string|false
     {
     }
     /**
@@ -17400,6 +17506,30 @@ final class SyncDownloader
 }
 
 namespace GDPlayer\Service\System;
+
+/**
+ * Records the sha256 of `yt-dlp`/`aria2c` on first use and refuses a later replacement
+ * (SEC-BIN-001: swapping the file in resources/bin equals code execution).
+ *
+ * The manifest lives next to the binaries (`.checksums.json`), so it is per-install and
+ * survives releases. Delete the entry after a deliberate binary upgrade.
+ */
+final class BinIntegrity
+{
+    /** Manifest file name inside the binary directory. */
+    private const MANIFEST = '.checksums.json';
+    /** @var array<string, bool> result per binary path, so one request hashes each file once */
+    private static array $checked = [];
+    /**
+     * Whether one binary still matches the hash recorded on first use.
+     *
+     * @param string $path absolute path of the binary
+     * @return bool true when the binary is unchanged, or on its first use
+     */
+    public static function isTrusted(string $path): bool
+    {
+    }
+}
 
 /**
  * Cloudflare WARP proxy settings resolver and host eligibility check.
@@ -17470,8 +17600,7 @@ final class CloudflareProxy
     /**
      * WARP proxy for this host, or null when it does not apply.
      *
-     * Used by paths that no longer hold their own cURL handle (e.g. `Http\Fetcher`):
-     * the value is the same one `applyProxyIfEligible()` used to apply to the handle.
+     * For callers that do not hold a cURL handle (e.g. `Http\Fetcher`).
      *
      * @return array{proxy: string, type: int, usrpwd: string}|null
      */
@@ -18287,7 +18416,7 @@ abstract class Stream
 }
 
 /**
- * Request mode flags of a stream request (Sonar php:S1820 for {@see Master}).
+ * Request mode flags of a stream request.
  *
  * Kept as a mutable value object because the flags are resolved while the request is parsed
  * (constructor defaults, then `parseDataSources()`); semantics are unchanged from the
@@ -19332,9 +19461,8 @@ abstract class AbstractView implements \Psr\Http\Server\RequestHandlerInterface
 /**
  * Static error page (400/401/403/404/500/503).
  *
- * Replaces the 6 legacy `includes/views/frontend/{status}.php` files: one class with a status map
- * instead of 6 twin classes. There is no file include and no path-based theme override anymore;
- * themes render their own error page through `theme.json` (`frontend:error`).
+ * One class with a status map; there is no file include and no path-based theme override.
+ * Themes render their own error page through `theme.json` (`frontend:error`).
  */
 final class ErrorPageView
 {
