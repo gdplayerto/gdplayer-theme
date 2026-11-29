@@ -24,3 +24,6 @@
 .phpunit.cache/
 /tmp/
 tests/.sandbox/
+
+# konfigurasi pemindaian lokal (berisi token) tidak ikut repo
+sonar-project.properties
