@@ -16,10 +16,10 @@
                     <div class="card-body">
                         <ol class="list-unstyled mb-0">
                                     <li class="mb-3">
-                                        <strong>Nov 18, 2026 (v5.0.0)</strong>
+                                        <strong>Nov 30, 2026 (v5.0.0)</strong>
                                         <ol>
                                             <li>
-                                                <span class="text-bold text-danger">Breaking</span> change: all settings now live in one settings file named .env. An existing 4.8.x installation must move its old settings into it before it can start.
+                                                <span class="text-bold text-danger">Breaking</span> change: all settings now live in one settings file named .env. An existing 4.8.x installation must move its old settings into it before it can start; the configuration migration table in the next section lists every setting.
                                             </li>
                                             <li>
                                                 <span class="text-bold text-danger">Breaking</span> change: plugins and themes now have to list their own pages and features in their own settings file. The old one-file-per-page views are no longer loaded, so extras made for 4.x need updating.
@@ -31,129 +31,273 @@
                                                 <span class="text-bold text-danger">Breaking</span> change: the site now sends only the standard caching instruction to browsers. The extra caching instructions used by content delivery networks were removed, so any such rules must be changed.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Added</span> updates for plugins and themes that download only when the folder content has really changed; the main site no longer downloads its own folders.
+                                                <span class="text-bold text-success">Added</span> Updates for plugins and themes now download only when the folder content has really changed, and the main site no longer downloads its own folders.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Added</span> an on/off switch in the plugin list, and the list refreshes after you use it.
+                                                <span class="text-bold text-success">Added</span> The plugin list has an on/off switch, and the list refreshes after you use it.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Added</span> a Start-only button while a plugin service is stopped. Once it is running, Status, Reload, Restart and Stop become available.
+                                                <span class="text-bold text-success">Added</span> While a plugin service is stopped only the Start button works. Once it is running, Status, Reload, Restart and Stop become available.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Added</span> separate data for each request on a long-running server, so requests handled at the same time no longer share information.
+                                                <span class="text-bold text-success">Added</span> Each request on a long-running server keeps its own data, so requests handled at the same time no longer share information.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Added</span> automatic removal of temporary files from plugin and theme transfers older than one hour, so finished transfers no longer pile up on disk.
+                                                <span class="text-bold text-success">Added</span> Temporary files from plugin and theme transfers older than one hour are removed automatically, so finished transfers no longer pile up on disk.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Added</span> finished pages that can be kept for up to five minutes and handed to visitors who may see the same page; any change on the site clears those kept pages.
+                                                <span class="text-bold text-success">Added</span> Finished pages can be kept for up to five minutes and handed to visitors who may see the same page, and any change on the site clears those kept pages.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> replies from the Swoole and RoadRunner servers, which now carry their status, headers and cookies the proper way.
+                                                <span class="text-bold text-success">Added</span> A saved licence now takes effect straight away, without restarting the site.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> page choice: if a theme provides a page, the theme's page is used instead of the plugin or built-in one.
+                                                <span class="text-bold text-success">Added</span> The health check page now also shows memory usage.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> captions on Voe, which appear as soon as they are ready instead of after a fixed three-second wait.
+                                                <span class="text-bold text-success">Added</span> A button on the settings page clears the cached copies of pages.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> the API description page, which uses the main site address you configured instead of a fixed address.
+                                                <span class="text-bold text-success">Added</span> The site can now write its web server rules for Caddy.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> video import, so imported videos keep the same order in the video list and on the dashboard.
+                                                <span class="text-bold text-success">Added</span> On Windows, the Chrome and Edge browsers are found automatically.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> update safety: an archive is first written to a temporary file and only then put in place, so a download can never pick up a half-written file.
+                                                <span class="text-bold text-success">Added</span> Dropdown fields that carry long lists, such as timezone, language, country, audio and subtitle, can be searched and typed into again.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> disk use: about 40 MB of old files left the package, and everything still in use is kept outside the program code.
+                                                <span class="text-bold text-success">Added</span> A password reset link now works only once, and changing the password signs you out on every other device.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> extras: the bundled Hello plugin, the default theme and separately distributed extras now carry their own pages and features.
+                                                <span class="text-bold text-success">Improved</span> Replies from the Swoole and RoadRunner servers now carry their status, headers and cookies the proper way.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> the ping check, which now answers in about 0.3-0.5 seconds instead of about 1.8 seconds on Windows, because background workers start right away and the check on stopped plugins only runs when needed.
+                                                <span class="text-bold text-success">Improved</span> If a theme provides a page, the theme's page is used instead of the plugin or built-in one.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> user handling: the signed-in user and the user id are read once per request and cannot change until the request ends, so every part of the site sees the same value.
+                                                <span class="text-bold text-success">Improved</span> Captions on Voe appear as soon as they are ready instead of after a fixed three-second wait.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> session removal and sign-out: when a session is deleted or a user signs out, that session's permission mark is cancelled, so pages kept for it are no longer handed out.
+                                                <span class="text-bold text-success">Improved</span> The API description page uses the main site address you configured instead of a fixed address.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> Blogger support: the player information is now read without starting a hidden browser.
+                                                <span class="text-bold text-success">Improved</span> Imported videos keep the same order in the video list and on the dashboard.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> the release package, which is now protected by a different tool.
+                                                <span class="text-bold text-success">Improved</span> An archive is first written to a temporary file and only then put in place, so a download can never pick up a half-written file.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Improved</span> the bundled libraries.
+                                                <span class="text-bold text-success">Improved</span> About 40 MB of old files left the package, and everything still in use is kept outside the program code.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-danger">Removed</span> the Hello plugin's own settings page; the main settings page already lets you turn it on and off.
+                                                <span class="text-bold text-success">Improved</span> The bundled Hello plugin, the default theme and separately distributed extras now carry their own pages and features.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-danger">Removed</span> the Goodstream host, which no longer exists, together with its settings and update entries.
+                                                <span class="text-bold text-success">Improved</span> The ping check now answers in about 0.3-0.5 seconds instead of about 1.8 seconds on Windows, because background workers start right away and the check on stopped plugins only runs when needed.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-danger">Removed</span> the Fileupload host, which no longer works.
+                                                <span class="text-bold text-success">Improved</span> The signed-in user and the user id are read once per request and cannot change until the request ends, so every part of the site sees the same value.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> the general background worker that stopped unexpectedly during cleanup on some Linux systems (musl/Alpine); it no longer does.
+                                                <span class="text-bold text-success">Improved</span> When a session is deleted or a user signs out, that session's permission mark is cancelled, so pages kept for it are no longer handed out.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> text files such as stylesheets, scripts, feeds, playlists and fonts being sent uncompressed; they are now compressed, so they are smaller and load faster.
+                                                <span class="text-bold text-success">Improved</span> For Blogger, the player information is now read without starting a hidden browser.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> DASH video description files being sent as an unknown file type; they now arrive as the correct type.
+                                                <span class="text-bold text-success">Improved</span> The release package is now protected by a different tool.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> page building that kept other requests waiting; it no longer does.
+                                                <span class="text-bold text-success">Improved</span> The bundled libraries were updated.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> the plugin service addresses under the api path that could not be reached; they can now.
+                                                <span class="text-bold text-success">Improved</span> Dropdown fields now follow the site colour you set, both when selected and in dark mode.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> saving the licence key, which could hang; it can no longer.
+                                                <span class="text-bold text-success">Improved</span> Signing in now pauses for a few minutes after several wrong attempts in a row.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> a cached stream reply that answered with a server error; it now answers normally.
+                                                <span class="text-bold text-success">Improved</span> Plugin and theme updates are now accepted only from a site that is signed in to yours.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> stream replies that added the not-found page after the playlist; they no longer do.
+                                                <span class="text-bold text-success">Improved</span> The human check on the sign-in, sign-up, password reset, player generator and Google Drive bypass pages now uses Cloudflare Turnstile instead of the retired Google reCAPTCHA.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> database updates when the tables already exist; the id column and its primary key are now added correctly.
+                                                <span class="text-bold text-success">Improved</span> A page is built only once when many visitors open it at the same moment, so it appears faster and the site stays responsive during a busy period.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> the server settings file being rewritten on every request; it is now rewritten only when the settings really change.
+                                                <span class="text-bold text-success">Improved</span> Stored information is refreshed at slightly different times instead of all at once, so the site no longer slows down when a batch of it expires together.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> pages provided by the theme, such as the theme sitemap, which are now served by the active theme.
+                                                <span class="text-bold text-danger">Removed</span> Removed the Hello plugin's own settings page; the main settings page already lets you turn it on and off.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> stream playback that failed while a server engine plugin was installed but its proxy setup was not ready; the built-in path is used.
+                                                <span class="text-bold text-danger">Removed</span> Removed the Goodstream host, which no longer exists, together with its settings and update entries.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> two requests for the same playlist overwriting each other's temporary file; they now wait for each other, and the file is moved into place before the wait ends.
+                                                <span class="text-bold text-danger">Removed</span> Removed the Fileupload host, which no longer works.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> the Swoole and RoadRunner servers keeping the previous request's theme and plugin information; every request now starts clean.
+                                                <span class="text-bold text-primary">Fixed</span> The general background worker stopped unexpectedly during cleanup on some Linux systems (musl/Alpine); it no longer does.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> the redirect fallback losing the extra information attached to the address; it is now kept, so the stream ticket is not dropped.
+                                                <span class="text-bold text-primary">Fixed</span> Text files such as stylesheets, scripts, feeds, playlists and fonts were sent uncompressed; they are now compressed, so they are smaller and load faster.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> the shortened download link losing part of the address, so the download was refused; the whole address is now passed on.
+                                                <span class="text-bold text-primary">Fixed</span> DASH video description files were sent as an unknown file type; they now arrive as the correct type.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> the Blogger host name and video id being read wrongly; they are now read correctly.
+                                                <span class="text-bold text-primary">Fixed</span> Building a page kept other requests waiting; it no longer does.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-primary">Fixed</span> the free proxy list being split only on one kind of space; it now splits on every kind of space.
+                                                <span class="text-bold text-primary">Fixed</span> The plugin service addresses under the api path could not be reached; they can now.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Saving the licence key could hang; it can no longer.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> A cached stream reply answered with a server error; it now answers normally.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Stream replies no longer add the not-found page after the playlist.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Updating the database now works when the tables already exist; the id column and its primary key are added correctly.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The server settings file was rewritten on every request; it is now rewritten only when the settings really change.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Pages provided by the theme, such as the theme sitemap, are now served by the active theme.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Playing a stream no longer fails while a server engine plugin is installed but its proxy setup is not ready; the built-in path is used.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Two requests for the same playlist could overwrite each other's temporary file; they now wait for each other, and the file is moved into place before the wait ends.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The Swoole and RoadRunner servers kept the previous request's theme and plugin information; every request now starts clean.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> When a redirect fallback was used, the extra information attached to the address was lost; it is now kept, so the stream ticket is not dropped.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The shortened download link lost part of the address, so the download was refused; the whole address is now passed on.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The Blogger host name and video id were read wrongly; they are now read correctly.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The free proxy list was split only on one kind of space; it now splits on every kind of space.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Playlists that PHP cURL could not fetch were answered as not found; they are now retried with the cURL command line tool.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Signing out now clears the session completely.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Settings save correctly on every supported database type.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Uploaded files keep the right file type even when the name contains several dots.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> A random shortener is now picked only from shorteners that are actually set up.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Pages that reuse a layout from another theme folder now display fully.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Live stream playlists open in the player instead of being downloaded.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Streams no longer stall when the web server compresses pages.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Seeking in a video works at the very start and end of the file.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> A video whose cached copy was deleted during playback now ends cleanly instead of showing an error.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Players are no longer pointed at a server engine that is not running.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Installing or removing a plugin updates the web server rules automatically.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Web server rules are written only for the web server that is actually installed.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Pressing a save button twice quickly no longer sends the same form twice.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Exporting a video list is faster and accepts up to 1000 videos at a time.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Exported spreadsheet files open correctly when a video title starts with a special character.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The site now refuses to run its bundled helper programs when they were replaced outside of an update.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The same video can no longer be stored twice; extra copies are merged into the first one.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Signing in no longer fails with "too many failed attempts" while nobody is actually trying to break in.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Signing out now ends the session for every client that uses the same account.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Video titles, page names and user details appear as plain text in the panel lists instead of being run as part of the page.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Deleting or renaming an item that no longer exists now says it failed instead of reporting success.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> A theme or plugin request without a valid signature is refused instead of being accepted because of a password in the address.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The panel lists served by the old short addresses now require a signed-in administrator.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> A blocking rule that listed an address range in the wrong format caused a server error; such a rule is now ignored.
                                             </li>
                                         </ol>
+                                        <h5 class="mt-4 mb-2">Moving your settings (4.8.x to 5.0.0)</h5>
+                                        <p>Copy the example settings file to .env and fill it in from the old settings. The names are unchanged, so the old name is the new name. BASE_DIR is filled in automatically and is not a setting; EXTRA_IP, DB_MASTER, DB_REPLICA, REDIS_CONFIG and DNS_SERVERS are written as JSON with text values.</p>
+                                        <table class="table table-sm table-bordered mb-3">
+                                            <thead><tr><th>4.8.x name</th><th>5.0.0 setting</th><th>Note</th></tr></thead>
+                                            <tbody>
+                                                <tr><td>BASE_URL</td><td>BASE_URL</td><td>must end with a slash</td></tr>
+                                                <tr><td>SECURE_SALT</td><td>SECURE_SALT</td><td>keep the old value or stored values become unreadable</td></tr>
+                                                <tr><td>EXTRA_IP</td><td>EXTRA_IP</td><td>JSON array</td></tr>
+                                                <tr><td>ADMIN_DIR</td><td>ADMIN_DIR</td><td>backend path</td></tr>
+                                                <tr><td>BASE_DIR</td><td>-</td><td>filled in automatically, do not set</td></tr>
+                                                <tr><td>USER_AGENT</td><td>USER_AGENT</td><td></td></tr>
+                                                <tr><td>BUFFER_SIZE</td><td>BUFFER_SIZE</td><td>whole number</td></tr>
+                                                <tr><td>SMALL_BUFFER_SIZE</td><td>SMALL_BUFFER_SIZE</td><td>whole number</td></tr>
+                                                <tr><td>MAX_DOWNLOAD_SPEED</td><td>MAX_DOWNLOAD_SPEED</td><td>whole number, 0 = unlimited</td></tr>
+                                                <tr><td>DB_MASTER</td><td>DB_MASTER</td><td>JSON object</td></tr>
+                                                <tr><td>DB_REPLICA</td><td>DB_REPLICA</td><td>JSON object</td></tr>
+                                                <tr><td>DB_ATTR_PERSISTENT</td><td>DB_ATTR_PERSISTENT</td><td>yes/no</td></tr>
+                                                <tr><td>DB_ATTR_PREFETCH</td><td>DB_ATTR_PREFETCH</td><td>whole number</td></tr>
+                                                <tr><td>DB_ATTR_TIMEOUT</td><td>DB_ATTR_TIMEOUT</td><td>whole number</td></tr>
+                                                <tr><td>DB_CACHE_TIMEOUT</td><td>DB_CACHE_TIMEOUT</td><td>whole number</td></tr>
+                                                <tr><td>DB_CACHE_TIMEOUT_MIN</td><td>DB_CACHE_TIMEOUT_MIN</td><td>whole number</td></tr>
+                                                <tr><td>DB_CACHE_TIMEOUT_SETTINGS</td><td>DB_CACHE_TIMEOUT_SETTINGS</td><td>whole number</td></tr>
+                                                <tr><td>DB_CACHE_TIMEOUT_VIDEOS</td><td>DB_CACHE_TIMEOUT_VIDEOS</td><td>whole number</td></tr>
+                                                <tr><td>CACHE_TIMEOUT</td><td>CACHE_TIMEOUT</td><td>whole number</td></tr>
+                                                <tr><td>REDIS_CONFIG</td><td>REDIS_CONFIG</td><td>JSON object</td></tr>
+                                                <tr><td>DB_DEBUG</td><td>DB_DEBUG</td><td>yes/no</td></tr>
+                                                <tr><td>DNS_SERVERS</td><td>DNS_SERVERS</td><td>JSON array</td></tr>
+                                            </tbody>
+                                        </table>
+                                        <p>A database update is required: the database version moves to 103.</p>
                                     </li>
                                     <li class="mb-3">
                                         <strong>Oct 06, 2026 (v4.8.7)</strong>
