@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Improved the additional-features purchase page with a section for the premium plugins.
 - Improved frontend assets: stylesheet version bump, a download page template and patch release notes.
 - Improved homepage sections with search-snippet hints disabled and updated proxy documentation.
+- Synced the changelog page with the latest core release notes, including quietly skipping video hosts that are no longer installed and more accurate playback statistics.
 
 ### Fixed
 - Fixed the pricing cards and pay buttons not matching the theme layout.
