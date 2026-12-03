@@ -16,7 +16,7 @@
                     <div class="card-body">
                         <ol class="list-unstyled mb-0">
                                     <li class="mb-3">
-                                        <strong>Nov 30, 2026 (v5.0.0)</strong>
+                                        <strong>Dec 03, 2026 (v5.0.0)</strong>
                                         <ol>
                                             <li>
                                                 <span class="text-bold text-danger">Breaking</span> change: all settings now live in one settings file named .env. An existing 4.8.x installation must move its old settings into it before it can start; the configuration migration table in the next section lists every setting.
@@ -68,6 +68,9 @@
                                             </li>
                                             <li>
                                                 <span class="text-bold text-success">Added</span> A password reset link now works only once, and changing the password signs you out on every other device.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-success">Added</span> Upgrading from 4.8.x now carries your existing settings over automatically the first time the site starts.
                                             </li>
                                             <li>
                                                 <span class="text-bold text-success">Improved</span> Replies from the Swoole and RoadRunner servers now carry their status, headers and cookies the proper way.
@@ -137,6 +140,9 @@
                                             </li>
                                             <li>
                                                 <span class="text-bold text-danger">Removed</span> Removed the Fileupload host, which no longer works.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Pages and assets now load correctly for a theme that only provides a frontend, using the default theme for the missing parts.
                                             </li>
                                             <li>
                                                 <span class="text-bold text-primary">Fixed</span> The general background worker stopped unexpectedly during cleanup on some Linux systems (musl/Alpine); it no longer does.
