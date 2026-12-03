@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.0.2] - 2026-11-30
+## [0.0.2] - 2026-12-03
 
 ### Added
 - Added a reusable price card used on the buy pages.
@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Improved frontend assets: stylesheet version bump, a download page template and patch release notes.
 - Improved homepage sections with search-snippet hints disabled and updated proxy documentation.
 - Synced the changelog page with the latest core release notes, including quietly skipping video hosts that are no longer installed and more accurate playback statistics.
+- Kept the changelog page in step with the latest core release notes, including the custom panel address.
 
 ### Fixed
 - Fixed the pricing cards and pay buttons not matching the theme layout.
