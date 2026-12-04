@@ -29,13 +29,6 @@ use PHPUnit\Framework\TestCase;
  */
 final class StaticPageViewTest extends TestCase
 {
-    public function testEveryStaticPageIsAView(): void
-    {
-        self::assertInstanceOf(ViewInterface::class, new DmcaView());
-        self::assertInstanceOf(ViewInterface::class, new TermsView());
-        self::assertInstanceOf(ViewInterface::class, new PrivacyView());
-    }
-
     public function testEveryStaticPageHasItsTemplateFile(): void
     {
         $templates = \dirname(__DIR__, 2) . '/frontend/templates/';
@@ -43,5 +36,12 @@ final class StaticPageViewTest extends TestCase
         foreach (['dmca.twig', 'terms.twig', 'privacy.twig', 'homepage.twig'] as $template) {
             self::assertFileExists($templates . $template);
         }
+    }
+
+    public function testEveryStaticPageIsAView(): void
+    {
+        self::assertInstanceOf(ViewInterface::class, new DmcaView());
+        self::assertInstanceOf(ViewInterface::class, new TermsView());
+        self::assertInstanceOf(ViewInterface::class, new PrivacyView());
     }
 }

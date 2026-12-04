@@ -1,6 +1,9 @@
 <?php
 
 declare(strict_types=1);
+use GDPlayer\Database\Conn;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Tests\Support\SqliteConnectionProvider;
 
 /*
  * Bootstrap PHPUnit untuk tema gdplayer.
@@ -20,7 +23,7 @@ foreach ([$sandbox, $sandbox . '/cache', $sandbox . '/logs'] as $dir) {
 
 // Guard: bila launcher sudah mendefinisikan BASE_DIR lebih dulu, jangan ganggu.
 if (!defined('BASE_DIR')) {
-    define('BASE_DIR', \dirname(__DIR__, 3) . \DIRECTORY_SEPARATOR);
+    define('BASE_DIR', dirname(__DIR__, 3) . \DIRECTORY_SEPARATOR);
 }
 if (!defined('BASE_URL')) {
     define('BASE_URL', 'http://gdplayer.test');
@@ -95,18 +98,18 @@ spl_autoload_register(static function (string $class): void {
 // Tes tidak boleh menyentuh MySQL live: semua query diarahkan ke SQLite in-memory
 // yang skemanya identik (tests/Support/sqlite-schema.sql milik proyek utama).
 require_once __DIR__ . '/../../../tests/Support/SqliteConnectionProvider.php';
-\GDPlayer\Database\Conn::setProvider(\GDPlayer\Tests\Support\SqliteConnectionProvider::shared());
+Conn::setProvider(SqliteConnectionProvider::shared());
 
 // Fixture statis: tema yang diuji adalah active_theme, sehingga elemen layout
 // (nav/header/footer) diambil dari themes/gdplayer, bukan dari tema default.
-\GDPlayer\Tests\Support\SqliteConnectionProvider::shared()->pdoWrite()
+SqliteConnectionProvider::shared()->pdoWrite()
     ->prepare('INSERT INTO `tb_settings` (`key`, `value`) VALUES (?, ?)')
     ->execute(['active_theme', 'gdplayer']);
 
 // Buang cache lintas-run supaya fixture di atas tidak tertutup cache lama.
 try {
-    \GDPlayer\Service\InstanceCache\InstanceCache::clear();
-} catch (\Throwable) {
+    InstanceCache::clear();
+} catch (Throwable) {
     // cache tidak tersedia: tes tetap jalan tanpa pembersihan
 }
 

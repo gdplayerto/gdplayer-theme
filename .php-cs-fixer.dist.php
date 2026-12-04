@@ -10,7 +10,8 @@ $finder = Finder::create()
     ->in([
         __DIR__ . '/src',
         __DIR__ . '/backend',
-        __DIR__ . '/frontend'
+        __DIR__ . '/frontend',
+        __DIR__ . '/tests'
     ])
     ->name('*.php');
 
@@ -421,4 +422,4 @@ return (new Config())
     ])
     ->setFinder($finder)
     ->setUsingCache(false)
-    ->setParallelConfig(ParallelConfigFactory::detect(maxProcesses: 8));
+    ->setParallelConfig(ParallelConfigFactory::detect(maxProcesses: 16));
