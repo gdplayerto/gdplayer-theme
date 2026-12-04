@@ -622,7 +622,7 @@ final class PublicAjax extends \GDPlayer\Helper\AjaxHelper
     {
     }
     /**
-     * Authorise the request through the per-action allow list, reCAPTCHA or CORS token.
+     * Authorise the request through the per-action allow list, Turnstile token or CORS token.
      *
      * @return bool True when the request may run
      */
@@ -1446,6 +1446,30 @@ final class Kernel
 }
 
 /**
+ * One-time migration: when `.env` is missing, read the legacy
+ * `includes/config.php` and write the same settings as `.env`.
+ *
+ * The legacy file is only read (never modified). The generated `.env` is
+ * created atomically, is never overwritten, and only known keys are copied.
+ */
+final class LegacyConfigMigrator
+{
+    /** Keys copied from the legacy config; BASE_DIR is always computed by Env. */
+    private const KEYS = ['BASE_URL', 'SECURE_SALT', 'EXTRA_IP', 'ADMIN_DIR', 'USER_AGENT', 'DEFAULT_ADMIN_PASSWORD', 'DEFAULT_DEMO_PASSWORD', 'BUFFER_SIZE', 'SMALL_BUFFER_SIZE', 'MAX_DOWNLOAD_SPEED', 'DB_MASTER', 'DB_REPLICA', 'DB_ATTR_PERSISTENT', 'DB_ATTR_PREFETCH', 'DB_ATTR_TIMEOUT', 'DB_CACHE_TIMEOUT', 'DB_CACHE_TIMEOUT_MIN', 'DB_CACHE_TIMEOUT_SETTINGS', 'DB_CACHE_TIMEOUT_VIDEOS', 'CACHE_TIMEOUT', 'REDIS_CONFIG', 'DB_DEBUG', 'DNS_SERVERS'];
+    /** Keys that must not be empty in the generated .env (mirrors Env::REQUIRED_KEYS). */
+    private const REQUIRED_KEYS = ['BASE_URL', 'SECURE_SALT', 'ADMIN_DIR', 'DB_MASTER'];
+    /**
+     * Create `.env` from the legacy config when it is still missing.
+     *
+     * @param string $root project root that contains `includes/config.php`
+     * @param string $envPath destination `.env` path
+     */
+    public static function migrate(string $root, string $envPath): void
+    {
+    }
+}
+
+/**
  * Process-level boot and per-request reset.
  *
  * PHP-FPM starts from zero on every request, so nothing has to be cleaned up. A long-running
@@ -1524,7 +1548,7 @@ enum App
     public const JSON_PATH = self::DATA_PATH . 'json/';
     public const JS_DOWNLOAD_VERSION = '3.3.9';
     public const JS_PLAYER_VERSION = '4.7.2';
-    public const JS_VERSION = '4.0.3';
+    public const JS_VERSION = '4.0.4';
     public const KILOBYTES = 1024;
     public const LOG_PATH = self::TMP_PATH . 'logs/';
     public const MAXMIND_COUNTRY_FILE = self::GEOIP_PATH . 'GeoLite2-Country.mmdb';
@@ -1881,7 +1905,7 @@ final class MigrateCommand
     /**
      * Run the command.
      *
-     * Flow: connect DB -> build migration groups -> compose the query list -> write `migrate_<driver>.sql`
+     * Flow: connect DB -> build migration groups -> compose the query list -> write `migrate_mysql.sql`
      * -> execute in order -> move upload folders -> server config + clear cache.
      *
      * The query merge order is behavior (FKs/indexes dropped first, data moved, then keys
@@ -3972,6 +3996,20 @@ abstract class ModelHelper
      * Release the PDO handles held by this model.
      */
     public function __destruct()
+    {
+    }
+    /**
+     * Read a cached query result with single-flight.
+     *
+     * The first request to miss runs `$compute` while holding a lock; every request that
+     * missed within the same window waits for that result instead of running the query
+     * again. A null result is not cached, so a query that failed is retried next time.
+     *
+     * @param string $key versioned cache key
+     * @param callable $compute query to run on a miss
+     * @return mixed cached or freshly computed value
+     */
+    protected function cacheQuery(string $key, callable $compute): mixed
     {
     }
     /**
@@ -6479,6 +6517,10 @@ class SourceHelper
     /**
      * Return the hosts whose sources are cached per client IP.
      *
+     * Cached under `OPTIONS_TAG` like {@see StreamConfig::getDirectHosts()}; this is
+     * queried once per source inside the extractor's header loop, so the merge is
+     * only built once per settings version.
+     *
      * @return string[]
      */
     public static function rateLimitHosts(): array
@@ -7293,15 +7335,6 @@ class SecurityHelper
     {
     }
     /**
-     * Verify a reCAPTCHA answer against Google's siteverify endpoint.
-     *
-     * @param ?string $captcha answer submitted by the client
-     * @return bool true when no secret key is configured or Google accepts the answer
-     */
-    public static function isRecaptchaValid(?string $captcha = null): bool
-    {
-    }
-    /**
      * Determine whether a request referer is blacklisted.
      *
      * @param string $referer referer URL (defaults to the current request)
@@ -7317,6 +7350,15 @@ class SecurityHelper
      * @return bool true when blacklisted
      */
     public static function isTitleBlacklisted(string $title = ''): bool
+    {
+    }
+    /**
+     * Verify a Cloudflare Turnstile answer against the siteverify endpoint.
+     *
+     * @param ?string $captcha token submitted by the client (field `cf-turnstile-response`)
+     * @return bool true when no secret key is configured or Cloudflare accepts the token
+     */
+    public static function isTurnstileValid(?string $captcha = null): bool
     {
     }
     /**
@@ -7388,7 +7430,8 @@ final class StreamConfig
      * List hosts that stream directly instead of being proxied.
      *
      * Hosts removed from the bypass list are the direct ones, so the result is
-     * every known host minus the bypassed set.
+     * every known host minus the bypassed set. The assembled list is cached under
+     * `OPTIONS_TAG`; saving any setting bumps that tag, so it never goes stale.
      *
      * @return list<string>
      */
@@ -7628,6 +7671,47 @@ final class StreamTelemetry
      * @return void
      */
     public static function record(string $vHost, int $status, float $ttfb, float $connectTime, string $err = '', string $type = 'hls'): void
+    {
+    }
+}
+
+namespace GDPlayer\Helper\Web;
+
+/**
+ * Parses HTML with the spec-compliant `Dom\HTMLDocument` on PHP 8.4+ and with
+ * DiDom on older runtimes, so callers only depend on this wrapper.
+ */
+final class HtmlDocument
+{
+    /**
+     * @return array<int, HtmlNode>
+     */
+    public function find(string $selector): array
+    {
+    }
+    public function first(string $selector): ?\GDPlayer\Helper\Web\HtmlNode
+    {
+    }
+    public static function load(string $html): self
+    {
+    }
+}
+
+/**
+ * Read-only element facade over `Dom\Element` and `DiDom\Element`.
+ */
+final class HtmlNode
+{
+    /**
+     * @param Element|\DiDom\Element|DOMElement $node
+     */
+    public function __construct(private object $node)
+    {
+    }
+    public function attr(string $name, ?string $default = null): ?string
+    {
+    }
+    public function text(): string
     {
     }
 }
@@ -10743,6 +10827,15 @@ final class LoginService
     {
     }
     /**
+     * CAPTCHA & login field completeness guard.
+     *
+     * @param array<string,mixed> $body form data
+     * @return ResponseInterface|null denial response, or null to continue
+     */
+    public function loginCaptchaGuard(array $body, string $username, \GDPlayer\Service\Login $login, string $loginURL): ?\Psr\Http\Message\ResponseInterface
+    {
+    }
+    /**
      * `?token=` branch of the login page: account activation / resend the confirmation email.
      *
      * @return ResponseInterface|null response, or null when nothing was processed
@@ -10768,15 +10861,6 @@ final class LoginService
      * @return ResponseInterface redirect response with the result alert
      */
     public function loginLogout(\GDPlayer\Service\Login $login, string $loginURL, string $dashboardURL): \Psr\Http\Message\ResponseInterface
-    {
-    }
-    /**
-     * reCAPTCHA & login field completeness guard.
-     *
-     * @param array<string,mixed> $body form data
-     * @return ResponseInterface|null denial response, or null to continue
-     */
-    public function loginRecaptchaGuard(array $body, string $username, \GDPlayer\Service\Login $login, string $loginURL): ?\Psr\Http\Message\ResponseInterface
     {
     }
     /**
@@ -12150,7 +12234,7 @@ final class PublicAjaxController extends \GDPlayer\Modules\AbstractAjaxControlle
     /**
      * Decide whether the current action may run without a logged-in user.
      *
-     * @return bool true for exempt actions, valid reCAPTCHA or a valid CORS token
+     * @return bool true for exempt actions, valid Turnstile token or a valid CORS token
      */
     protected function isPublicRequestValid(): bool
     {
@@ -14208,11 +14292,14 @@ namespace GDPlayer\Routing;
  * Ajax route table data (REST modules and public modules).
  *
  * Split out of `RouteTable` (rule php:S2042): large data, no behaviour.
+ *
+ * Keys are relative to the administrator prefix so `ADMIN_DIR` from `.env` is honoured at
+ * runtime; {@see RouteTable::adminPath()} expands them.
  */
 final class AjaxRouteTable
 {
     /** Ajax modules with no login guard (public endpoints): the auth middleware is skipped. */
-    public const AJAX_PUBLIC_MODULES = ['/administrator/ajax/public'];
+    private const ADMIN_AJAX_PUBLIC_MODULES = ['/ajax/public'];
     /**
      * Ajax groups that already expose REST routes: prefix => [class, action list, has list?].
      *
@@ -14220,7 +14307,23 @@ final class AjaxRouteTable
      *
      * @var array<string, array{0: class-string<AbstractAjaxController>, 1: string[], 2: bool}>
      */
-    public const AJAX_REST_MODULES = ['/administrator/ajax/admin-api' => [\GDPlayer\Modules\System\Controllers\AdminApiController::class, ['clearLoadBalancer', 'clearVideoCache', 'serverStatus'], false], '/administrator/ajax/dashboard' => [\GDPlayer\Modules\Dashboard\Controllers\DashboardAjaxController::class, ['popularASN', 'popularBrowsers', 'popularCountries', 'popularVideos', 'recentVideos', 'serversStatus', 'videosStatus', 'views'], false], '/administrator/ajax/gdrive-accounts' => [\GDPlayer\Modules\GDrive\Controllers\GDriveAccountAjaxController::class, ['delete', 'updateBypass', 'updateStatus'], true], '/administrator/ajax/gdrive-backup-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveMirrorAjaxController::class, ['delete'], true], '/administrator/ajax/gdrive-backup-queue' => [\GDPlayer\Modules\GDrive\Controllers\GDriveQueueAjaxController::class, ['copy', 'delete'], true], '/administrator/ajax/gdrive-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveFileAjaxController::class, ['createDataList', 'createNewFolder', 'delete', 'deleteMirror', 'gdriveImport', 'getSharedDrives', 'removeDuplicateFiles', 'removeDuplicateFilesByData', 'renameFileFolder', 'updateStatus'], true], '/administrator/ajax/load-balancers' => [\GDPlayer\Modules\LoadBalancers\Controllers\LoadBalancerAjaxController::class, ['delete', 'updateStatus'], true], '/administrator/ajax/profile' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/administrator/ajax/public' => [\GDPlayer\Modules\PublicEndpoint\Controllers\PublicAjaxController::class, ['checkEmail', 'checkUsername', 'clearVideoCache', 'createPlayer', 'gdriveBypassLimit', 'getLoadBalancerList', 'isPublicRequestValid', 'saveBulkProcess', 'statCounter'], false], '/administrator/ajax/sessions' => [\GDPlayer\Modules\Sessions\Controllers\SessionAjaxController::class, ['delete'], true], '/administrator/ajax/settings' => [\GDPlayer\Modules\Settings\Controllers\SettingAjaxController::class, ['clearAllCache', 'clearHtmlCache', 'clearLoadBalancer', 'clearSettingsCache', 'clearVideosCache', 'clearVideosFiles', 'createCustomVast', 'hasDeletedCacheTmpDir', 'deleteCustomVast', 'disableBlacklistedVideos', 'getDependencies', 'hideExtDialog', 'resetHosts', 'saveLicense'], false], '/administrator/ajax/subtitles' => [\GDPlayer\Modules\Subtitles\Controllers\SubtitleAjaxController::class, ['delete', 'getHosts', 'migrate', 'rename', 'uploadSubtitle'], true], '/administrator/ajax/users' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/administrator/ajax/videos' => [\GDPlayer\Modules\Videos\Controllers\VideoAjaxController::class, ['delete', 'deleteByHostnames', 'deleteSubtitle', 'dmcaTakedown', 'editSubtitle', 'getAlternatives', 'getServer', 'getSubtitles', 'removePoster', 'rename', 'renameMulti', 'searchSubtitles', 'updateStatus'], true], '/administrator/ajax/videos-export' => [\GDPlayer\Modules\Videos\Controllers\VideoExportAjaxController::class, ['exportAsCSV'], false], '/administrator/ajax/videos-import' => [\GDPlayer\Modules\Videos\Controllers\VideoImportAjaxController::class, ['importVideosBatch'], false]];
+    private const ADMIN_AJAX_REST_MODULES = ['/ajax/admin-api' => [\GDPlayer\Modules\System\Controllers\AdminApiController::class, ['clearLoadBalancer', 'clearVideoCache', 'serverStatus'], false], '/ajax/dashboard' => [\GDPlayer\Modules\Dashboard\Controllers\DashboardAjaxController::class, ['popularASN', 'popularBrowsers', 'popularCountries', 'popularVideos', 'recentVideos', 'serversStatus', 'videosStatus', 'views'], false], '/ajax/gdrive-accounts' => [\GDPlayer\Modules\GDrive\Controllers\GDriveAccountAjaxController::class, ['delete', 'updateBypass', 'updateStatus'], true], '/ajax/gdrive-backup-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveMirrorAjaxController::class, ['delete'], true], '/ajax/gdrive-backup-queue' => [\GDPlayer\Modules\GDrive\Controllers\GDriveQueueAjaxController::class, ['copy', 'delete'], true], '/ajax/gdrive-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveFileAjaxController::class, ['createDataList', 'createNewFolder', 'delete', 'deleteMirror', 'gdriveImport', 'getSharedDrives', 'removeDuplicateFiles', 'removeDuplicateFilesByData', 'renameFileFolder', 'updateStatus'], true], '/ajax/load-balancers' => [\GDPlayer\Modules\LoadBalancers\Controllers\LoadBalancerAjaxController::class, ['delete', 'updateStatus'], true], '/ajax/profile' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/ajax/public' => [\GDPlayer\Modules\PublicEndpoint\Controllers\PublicAjaxController::class, ['checkEmail', 'checkUsername', 'clearVideoCache', 'createPlayer', 'gdriveBypassLimit', 'getLoadBalancerList', 'isPublicRequestValid', 'saveBulkProcess', 'statCounter'], false], '/ajax/sessions' => [\GDPlayer\Modules\Sessions\Controllers\SessionAjaxController::class, ['delete'], true], '/ajax/settings' => [\GDPlayer\Modules\Settings\Controllers\SettingAjaxController::class, ['clearAllCache', 'clearHtmlCache', 'clearLoadBalancer', 'clearSettingsCache', 'clearVideosCache', 'clearVideosFiles', 'createCustomVast', 'hasDeletedCacheTmpDir', 'deleteCustomVast', 'disableBlacklistedVideos', 'getDependencies', 'hideExtDialog', 'resetHosts', 'saveLicense'], false], '/ajax/subtitles' => [\GDPlayer\Modules\Subtitles\Controllers\SubtitleAjaxController::class, ['delete', 'getHosts', 'migrate', 'rename', 'uploadSubtitle'], true], '/ajax/users' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/ajax/videos' => [\GDPlayer\Modules\Videos\Controllers\VideoAjaxController::class, ['delete', 'deleteByHostnames', 'deleteSubtitle', 'dmcaTakedown', 'editSubtitle', 'getAlternatives', 'getServer', 'getSubtitles', 'removePoster', 'rename', 'renameMulti', 'searchSubtitles', 'updateStatus'], true], '/ajax/videos-export' => [\GDPlayer\Modules\Videos\Controllers\VideoExportAjaxController::class, ['exportAsCSV'], false], '/ajax/videos-import' => [\GDPlayer\Modules\Videos\Controllers\VideoImportAjaxController::class, ['importVideosBatch'], false]];
+    /**
+     * Ajax modules without a login guard, with administrator prefixes resolved at runtime.
+     *
+     * @return string[]
+     */
+    public static function ajaxPublicModules(): array
+    {
+    }
+    /**
+     * Ajax REST module table with administrator prefixes resolved at runtime.
+     *
+     * @return array<string, array{0: class-string<AbstractAjaxController>, 1: string[], 2: bool}>
+     */
+    public static function ajaxRestModules(): array
+    {
+    }
 }
 
 /**
@@ -14450,37 +14553,30 @@ final class RouteRegistry
  * Why not constants inside the registrar/ownership classes: PHP 8.1 (the project minimum) does
  * not allow trait constants, and the data is shared, so it is collected here and
  * `RouteRegistry`, `RouteRegistrarAdmin`/`RouteRegistrarFrontend` and `RouterOwnership` read it.
+ *
+ * The administrator prefix is NOT a constant: it comes from `ADMIN_DIR` in `.env` (see
+ * {@see self::adminPrefix()}), so every internal path is built at runtime.
  */
 final class RouteTable
 {
-    private const AJAX_PATTERN_HEAD = '#^/administrator/ajax/(admin-api|dashboard|gdrive-accounts|';
-    private const AJAX_PATTERN_HEAD_2 = 'gdrive-backup-files|gdrive-backup-queue';
-    private const AJAX_PATTERN_MID = '|gdrive-files|load-balancers|profile|public|sessions|';
-    private const AJAX_PATTERN_MID_2 = 'settings|subtitles|users|videos';
-    private const AJAX_PATTERN_TAIL = '|videos-export|videos-import)/.+#';
-    /** Ajax modules without a login guard (public endpoints); the data lives in {@see AjaxRouteTable}. */
-    public const AJAX_PUBLIC_MODULES = \GDPlayer\Routing\AjaxRouteTable::AJAX_PUBLIC_MODULES;
-    /** Ajax REST module table; the data lives in {@see AjaxRouteTable}. */
-    public const AJAX_REST_MODULES = \GDPlayer\Routing\AjaxRouteTable::AJAX_REST_MODULES;
+    /**
+     * Paths already served by the router (controllers), relative to `ADMIN_DIR`.
+     *
+     * The rest falls back to the legacy branch until their views are migrated as well.
+     *
+     * @var string[]
+     */
+    private const ADMIN_ROUTER_OWNED_PATHS = ['/dashboard', '/log', '/users/list', '/users/new', '/users/edit', '/users/sessions', '/403', '/dmca', '/login', '/register', '/reset-password', '/gdrive/list', '/gdrive/backup-files', '/gdrive/backup-queue', '/load-balancers/list', '/videos/list', '/videos/subtitles', '/settings/ads', '/settings/sync', '/themes/sync', '/gdrive/edit', '/gdrive/files', '/plugins/list', '/plugins/config', '/plugins/status', '/plugins/install', '/plugins/sync', '/plugins/uninstall', '/gdrive/new', '/load-balancers/edit', '/load-balancers/new', '/videos/new', '/videos/edit', '/settings/custom-headers', '/settings/general', '/settings/hosting', '/settings/misc', '/settings/player', '/settings/public', '/settings/reset', '/settings/shortlink', '/settings/smtp', '/settings/site', '/profile'];
+    /** Ajax module names (kebab-case) without the administrator/ajax prefix. */
+    private const AJAX_MODULES = ['admin-api', 'dashboard', 'gdrive-accounts', 'gdrive-backup-files', 'gdrive-backup-queue', 'gdrive-files', 'load-balancers', 'profile', 'public', 'sessions', 'settings', 'subtitles', 'users', 'videos', 'videos-export', 'videos-import'];
+    /** Non-administrator paths already served by the router (controllers). */
+    private const ROUTER_OWNED_PATHS = ['/ping', '/health-check', '/embed.php', '/embed2.php', '/web-migrate.php', '/web-migrate', '/changelog', '/sharer', '/clear-cache', '/hls', '/mpd', '/stream-seg', '/stream-ts', '/stream-vid'];
     /** Frontend slugs without a theme — once `includes/views/frontend` views, now core controllers. */
     public const FRONTEND_SHORTCUT = ['api-config', 'stream-vid', 'stream-ts', 'stream-seg', 'hls', 'mpd', 'poster', 'subtitle', 'filmstrip', 'telemetry'];
     /** Config key that overrides a player page slug => the name of its view file. */
     public const FRONTEND_SLUG_CONFIG = ['slug_embed' => 'embed.php', 'slug_download' => 'download.php', 'slug_request' => 'embed2.php'];
     /** Player page view file names for the legacy default slugs (e/d/r). */
     public const FRONTEND_SLUG_FILES = ['e' => 'embed.php', 'd' => 'download.php', 'r' => 'embed2.php'];
-    /**
-     * Static paths already served by the router (controllers). The rest falls back to the
-     * legacy branch until their views are migrated as well.
-     *
-     * @var string[]
-     */
-    public const ROUTER_OWNED_PATHS = ['/ping', '/health-check', '/embed.php', '/embed2.php', '/web-migrate.php', '/web-migrate', '/administrator/dashboard', '/administrator/log', '/administrator/users/list', '/administrator/users/new', '/administrator/users/edit', '/administrator/users/sessions', '/administrator/403', '/administrator/dmca', '/changelog', '/sharer', '/clear-cache', '/hls', '/mpd', '/stream-seg', '/stream-ts', '/stream-vid', '/administrator/login', '/administrator/register', '/administrator/reset-password', '/administrator/gdrive/list', '/administrator/gdrive/backup-files', '/administrator/gdrive/backup-queue', '/administrator/load-balancers/list', '/administrator/videos/list', '/administrator/videos/subtitles', '/administrator/settings/ads', '/administrator/settings/sync', '/administrator/themes/sync', '/administrator/gdrive/edit', '/administrator/gdrive/files', '/administrator/plugins/list', '/administrator/plugins/config', '/administrator/plugins/status', '/administrator/plugins/install', '/administrator/plugins/sync', '/administrator/plugins/uninstall', '/administrator/gdrive/new', '/administrator/load-balancers/edit', '/administrator/load-balancers/new', '/administrator/videos/new', '/administrator/videos/edit', '/administrator/settings/custom-headers', '/administrator/settings/general', '/administrator/settings/hosting', '/administrator/settings/misc', '/administrator/settings/player', '/administrator/settings/public', '/administrator/settings/reset', '/administrator/settings/shortlink', '/administrator/settings/smtp', '/administrator/settings/site', '/administrator/profile'];
-    /**
-     * Regex patterns of the paths already served by the router.
-     *
-     * @var string[]
-     */
-    public const ROUTER_OWNED_PATTERNS = ['#^/redirect(/|$)#', '#^/(stream-seg|stream-ts|stream-vid)[2-3](/|$)#', self::AJAX_PATTERN_HEAD . self::AJAX_PATTERN_HEAD_2 . self::AJAX_PATTERN_MID . self::AJAX_PATTERN_MID_2 . self::AJAX_PATTERN_TAIL, '#^/administrator/ajax/sessions/.+#', '#^/administrator/ajax/load-balancers/.+#'];
     /**
      * Router-owned paths including ALL of their sub-paths, because the legacy views only
      * inspect the first segment (e.g. `/api/x` is still served by api.php).
@@ -14506,6 +14602,55 @@ final class RouteTable
     ];
     /** FastRoute catch-all route suffix: used to serve sub-paths (`/x/{path:.*}`). */
     public const WILDCARD = '/{path:.*}';
+    /**
+     * Build a path inside the administrator area: `adminPath('/dashboard')`.
+     *
+     * @param string $path path relative to the administrator prefix
+     * @return string absolute path (e.g. `/administrator/dashboard`)
+     */
+    public static function adminPath(string $path = ''): string
+    {
+    }
+    /**
+     * Administrator path prefix from `ADMIN_DIR` (runtime value, never a hardcoded literal).
+     *
+     * @return string prefix with a leading slash, no trailing slash (e.g. `/administrator`)
+     */
+    public static function adminPrefix(): string
+    {
+    }
+    /**
+     * Ajax modules without a login guard, with administrator prefixes resolved at runtime.
+     *
+     * @return string[]
+     */
+    public static function ajaxPublicModules(): array
+    {
+    }
+    /**
+     * Ajax REST module table with administrator prefixes resolved at runtime.
+     *
+     * @return array<string, array{0: class-string<AbstractAjaxController>, 1: string[], 2: bool}>
+     */
+    public static function ajaxRestModules(): array
+    {
+    }
+    /**
+     * Router-owned paths, administrator paths included at their runtime prefix.
+     *
+     * @return string[]
+     */
+    public static function routerOwnedPaths(): array
+    {
+    }
+    /**
+     * Regex patterns of the paths already served by the router.
+     *
+     * @return string[]
+     */
+    public static function routerOwnedPatterns(): array
+    {
+    }
 }
 
 /**
@@ -14674,7 +14819,7 @@ final class AdminAuthMiddleware implements \Psr\Http\Server\MiddlewareInterface
      *
      * @var string[]
      */
-    private const SALT_AUTH_PATHS = ['/administrator/themes/sync', '/administrator/settings/sync', '/administrator/plugins/sync'];
+    private const SALT_AUTH_SUFFIXES = ['/themes/sync', '/settings/sync', '/plugins/sync'];
     /**
      * Bind the access level the protected routes require.
      *
@@ -14920,7 +15065,7 @@ final class Login
     {
     }
     /**
-     * The token cookie must stay readable by JavaScript: `main-v4.0.3.js` reads it with js-cookie
+     * The token cookie must stay readable by JavaScript: `main-v4.0.4.js` reads it with js-cookie
      * and forwards it as `Authorization: Bearer` plus a `token` body field on every Ajax call,
      * including calls to other load-balancer hosts where the cookie is not sent at all.
      * Marking it HttpOnly makes `Cookies.get("adv_token")` return undefined, so those requests
@@ -15041,12 +15186,16 @@ final class PageCache
     private const KEY_PREFIX = 'html_';
     /** Key layout marker: bump to retire every entry written by an older layout. */
     private const LAYOUT = 'v3';
+    /** Lifetime of a render lock: a crashed holder must not stall the page forever. */
+    private const LOCK_TTL = 30;
     /** Request methods that never change state, so they may read the cache. */
     private const SAFE_METHODS = ['GET', 'HEAD'];
     /** Field separator for the HMAC input, so fields cannot be shifted into each other. */
     private const SEPARATOR = "\x1f";
     /** Tag whose version is bumped after every write request, so edited pages are not served. */
     private const TAG = 'page';
+    /** How long a request waits for another request's render before doing its own. */
+    private const WAIT_SECONDS = 5;
     /**
      * Default page lifetime in seconds.
      *
@@ -15055,11 +15204,42 @@ final class PageCache
      */
     public const TTL = 300;
     /**
+     * Claim the render lock of this request's page.
+     *
+     * @param ServerRequestInterface $request active request
+     * @return string|false|null token when held, false when another request renders it,
+     *                           null when the page is not cacheable or the cache is down
+     */
+    public static function acquireRenderLock(\Psr\Http\Message\ServerRequestInterface $request): string|false|null
+    {
+    }
+    /**
+     * Wait for the request that holds the render lock, then serve its HTML.
+     *
+     * Returns null as soon as the holder releases the lock without storing a page (a 404,
+     * a non-HTML answer), so a waiter never pays the full wait for a page that will not cache.
+     *
+     * @param ServerRequestInterface $request active request
+     * @return string|null cached HTML, or null when this request has to render its own page
+     */
+    public static function awaitRender(\Psr\Http\Message\ServerRequestInterface $request): ?string
+    {
+    }
+    /**
      * Retire every cached page. Called after a write request, so an edited page is never served.
      *
      * @return int 1 when the version was bumped, 0 when storage failed
      */
     public static function invalidate(): int
+    {
+    }
+    /**
+     * Tell whether this request may read and store a cached page at all.
+     *
+     * @param ServerRequestInterface $request active request
+     * @return bool true when a finished page of this request may be cached
+     */
+    public static function isCacheable(\Psr\Http\Message\ServerRequestInterface $request): bool
     {
     }
     /**
@@ -15089,6 +15269,15 @@ final class PageCache
      * @return string|null cached HTML, null on a miss or when the request may not use the cache
      */
     public static function lookup(\Psr\Http\Message\ServerRequestInterface $request): ?string
+    {
+    }
+    /**
+     * Release a render lock taken by `acquireRenderLock()`; a no-op for null/false.
+     *
+     * @param ServerRequestInterface $request active request
+     * @param string|false|null $token token returned by `acquireRenderLock()`
+     */
+    public static function releaseRenderLock(\Psr\Http\Message\ServerRequestInterface $request, string|false|null $token): void
     {
     }
     /**
@@ -15765,6 +15954,15 @@ final class RedisCache
     {
     }
     /**
+     * Tell whether a lock key is held; see `RedisCacheLock::hasLock()`.
+     *
+     * @param string $key lock key without the instance prefix
+     * @return bool|null true when held, false when free, null when the cache is unreachable
+     */
+    public function hasLock(string $key): ?bool
+    {
+    }
+    /**
      * Release a lock; see `RedisCacheLock::hasReleasedLock()`.
      *
      * @param string $key lock key without the instance prefix
@@ -15853,6 +16051,18 @@ final class RedisCacheConnection
 final class RedisCacheLock
 {
     public function __construct(private readonly \GDPlayer\Service\Cache\RedisCacheConnection $connection, private readonly string $prefix)
+    {
+    }
+    /**
+     * Tell whether a lock key is currently held by anyone.
+     *
+     * Uses EXISTS because the lock value is written raw (no serializer), so `GET`
+     * cannot be trusted to read it back. null = the cache is unreachable.
+     *
+     * @param string $key lock key without the instance prefix
+     * @return bool|null true when held, false when free, null on failure
+     */
+    public function hasLock(string $key): ?bool
     {
     }
     /**
@@ -16439,6 +16649,40 @@ final class HeadlessChromeException extends \Exception
 namespace GDPlayer\Service\InstanceCache;
 
 /**
+ * Records whether a request read its database data from cache or had to query.
+ *
+ * The counters live in the per-request cache state, so a long-running worker never
+ * reports one request's numbers on the next one (see `InstanceCache::resetTagVersions()`).
+ */
+final class DbCacheOrigin
+{
+    /**
+     * Summary of this request's database-backed reads, or null when it had none.
+     *
+     * `hit` means every read came from cache; `miss` means at least one query ran.
+     *
+     * @return string|null value for the `X-Db-Cache` response header
+     */
+    public static function header(): ?string
+    {
+    }
+    /**
+     * Record the origin of one database-backed read.
+     *
+     * @param bool $queried true when the request ran the query itself (cache miss)
+     */
+    public static function record(bool $queried): void
+    {
+    }
+    /**
+     * Clear the counters, so the next request starts from zero.
+     */
+    public static function reset(): void
+    {
+    }
+}
+
+/**
  * Application cache facade on top of plain Redis (`RedisCache`).
  *
  * Static so the 293 existing callers stay unchanged. A long-running runtime only
@@ -16593,6 +16837,45 @@ final class InstanceCacheException extends \Exception
 }
 
 /**
+ * Single-flight locks for callers that own the wait loop themselves.
+ *
+ * Tokens are opaque strings: keep the value returned by `acquire()` and hand it back
+ * to `release()` so a lock is never freed by a request that no longer owns it.
+ */
+final class InstanceCacheLock
+{
+    /**
+     * Claim a lock key.
+     *
+     * @param string $key lock key; empty string is a no-op
+     * @param int $ttl lock lifetime in seconds
+     * @return string|false|null token for `release()`, false when another owner holds it,
+     *                           null when the cache is unreachable
+     */
+    public static function acquire(string $key, int $ttl = 30): string|false|null
+    {
+    }
+    /**
+     * Tell whether a lock key is still held (raw `EXISTS`, serializer-safe).
+     *
+     * @param string $key lock key; empty string is a no-op
+     * @return bool|null true when held, false when free, null when the cache is unreachable
+     */
+    public static function isHeld(string $key): ?bool
+    {
+    }
+    /**
+     * Release a lock only while the token still belongs to the caller.
+     *
+     * @param string $key lock key used with `acquire()`
+     * @param string $token token returned by `acquire()`
+     */
+    public static function release(string $key, string $token): void
+    {
+    }
+}
+
+/**
  * Cache store holder for one execution (one request).
  *
  * Under Swoole several requests run as coroutines inside one process, so this state
@@ -16601,6 +16884,10 @@ final class InstanceCacheException extends \Exception
  */
 final class InstanceCacheState
 {
+    /** Database-backed reads served from cache during this request. */
+    public int $dbCacheHits = 0;
+    /** Database-backed reads that had to run their query during this request. */
+    public int $dbCacheMisses = 0;
     public ?\Redis $redis = null;
     /** true = handle owned by the runtime; the cache must not open its own connection. */
     public bool $redisInjected = false;
@@ -17916,7 +18203,8 @@ final class ThemeManager
      * Link the active theme's public assets into `public/themes/`.
      *
      * Backend and frontend are linked separately because each ships its own
-     * `public` directory.
+     * `public` directory. A theme without one for an area falls back to the
+     * `default` theme, so a frontend-only theme still serves backend assets.
      */
     public static function createPublicSymlinks(): void
     {

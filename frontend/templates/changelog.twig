@@ -16,7 +16,7 @@
                     <div class="card-body">
                         <ol class="list-unstyled mb-0">
                                     <li class="mb-3">
-                                        <strong>Dec 03, 2026 (v5.0.0)</strong>
+                                        <strong>Dec 05, 2026 (v5.0.0)</strong>
                                         <ol>
                                             <li>
                                                 <span class="text-bold text-danger">Breaking</span> change: all settings now live in one settings file named .env. An existing 4.8.x installation must move its old settings into it before it can start; the configuration migration table in the next section lists every setting.
@@ -58,9 +58,6 @@
                                                 <span class="text-bold text-success">Added</span> A button on the settings page clears the cached copies of pages.
                                             </li>
                                             <li>
-                                                <span class="text-bold text-success">Added</span> The site can now write its web server rules for Caddy.
-                                            </li>
-                                            <li>
                                                 <span class="text-bold text-success">Added</span> On Windows, the Chrome and Edge browsers are found automatically.
                                             </li>
                                             <li>
@@ -68,6 +65,9 @@
                                             </li>
                                             <li>
                                                 <span class="text-bold text-success">Added</span> A password reset link now works only once, and changing the password signs you out on every other device.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-success">Added</span> The video list now shows the host stability rank and keeps it up to date while the page stays open.
                                             </li>
                                             <li>
                                                 <span class="text-bold text-success">Added</span> Upgrading from 4.8.x now carries your existing settings over automatically the first time the site starts.
@@ -278,6 +278,9 @@
                                             </li>
                                             <li>
                                                 <span class="text-bold text-primary">Fixed</span> The panel address set in the settings is now used for every panel page, list and action, so a custom panel name no longer breaks them.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> A server engine that was never started from the panel stays switched off instead of starting by itself.
                                             </li>
                                         </ol>
                                         <h5 class="mt-4 mb-2">Moving your settings (4.8.x to 5.0.0)</h5>
