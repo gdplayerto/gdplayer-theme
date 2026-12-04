@@ -8,6 +8,59 @@
  */
 namespace GDPlayer\Ajax;
 
+use DateTimeImmutable;
+use DateTimeZone;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Core;
+use GDPlayer\Core\Hosting\Hosting;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Enum\UserRole;
+use GDPlayer\Enum\VideoStatus;
+use GDPlayer\External\GoogleDriveRestAPI;
+use GDPlayer\External\Mailer;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\AjaxHelper;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\SourceHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Model\GDriveAuth;
+use GDPlayer\Model\GDriveDuplicate;
+use GDPlayer\Model\GDriveMirror;
+use GDPlayer\Model\GDriveQueue;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\Session;
+use GDPlayer\Model\Stat;
+use GDPlayer\Model\StatUA;
+use GDPlayer\Model\Subtitle;
+use GDPlayer\Model\SubtitleManager;
+use GDPlayer\Model\TmpVideoSource;
+use GDPlayer\Model\User;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoAlternative;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Model\ViewLoadBalancer;
+use GDPlayer\Model\ViewSubtitleManager;
+use GDPlayer\Model\ViewUser;
+use GDPlayer\Model\ViewVideo;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Background\Background;
+use GDPlayer\Service\HeadlessChrome\HeadlessChrome;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\SessionToken;
+use GDPlayer\Service\System\SystemInfo;
+use GDPlayer\Service\Upload;
+use Psr\Http\Message\ServerRequestInterface;
+use Sqids\Sqids;
+use Throwable;
+use UAParser\Parser;
+
 /**
  * Dashboard widgets and statistics endpoint.
  *
@@ -1341,6 +1394,33 @@ final class VideoSubtitleAjax extends \GDPlayer\Helper\AjaxHelper
 
 namespace GDPlayer\Bootstrap;
 
+use GDPlayer\Config\Config;
+use GDPlayer\Database\Conn;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Http\Emitter\SapiEmitter;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponsePolicy;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Routing\RouteRegistry;
+use GDPlayer\Routing\Router;
+use GDPlayer\Service\InstanceCache\DbCacheOrigin;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\PageCache;
+use GDPlayer\Service\Plugin\PluginPageRegistry;
+use GDPlayer\Service\Plugin\PluginRouteRegistry;
+use GDPlayer\Service\Plugin\PluginViewRegistry;
+use GDPlayer\Service\ServerConfig\ServerConfigManager;
+use GDPlayer\Service\Theme\ThemeManager;
+use GDPlayer\View\AbstractView;
+use GDPlayer\View\ViewResolver;
+use JsonException;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
+use Throwable;
+
 /**
  * Front controller: one request lifecycle (incoming request -> outgoing response).
  *
@@ -1527,6 +1607,16 @@ final class Lifecycle
 }
 
 namespace GDPlayer\Config;
+
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\Setting;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Login;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Central application constants (paths, versions, limits and base URLs).
@@ -1821,6 +1911,55 @@ final class Config
 
 namespace GDPlayer\Console\Commands;
 
+use FilesystemIterator;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Database\Conn;
+use GDPlayer\Database\MySQL\Migrate;
+use GDPlayer\Database\MySQL\Migration\MigrationRegistry;
+use GDPlayer\External\GoogleDriveRestAPI;
+use GDPlayer\External\Maxmind;
+use GDPlayer\External\Proxy;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\Stream\StreamTelemetry;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Fetcher\FetchResult;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\Fetcher\FetcherPool;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\GDriveAuth;
+use GDPlayer\Model\GDriveQueue;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\Maxmind as MaxmindModel;
+use GDPlayer\Model\MaxmindAsn as MaxmindAsnModel;
+use GDPlayer\Model\Plugins;
+use GDPlayer\Model\Stat;
+use GDPlayer\Model\SubtitleManager;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Service\Background\Background;
+use GDPlayer\Service\HeadlessChrome\HeadlessChrome;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Plugin\PluginManager;
+use GDPlayer\Service\Plugin\PluginRouteSync;
+use GDPlayer\Service\ServerConfig\ServerConfigManager;
+use GDPlayer\Service\System\BinIntegrity;
+use GDPlayer\Service\System\CloudflareProxy;
+use GDPlayer\Service\Theme\ThemeManager;
+use GDPlayer\Support\ProcessRunner;
+use GDPlayer\Support\ZipBuilder;
+use PDO;
+use PDOStatement;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
+use Throwable;
+
 /**
  * CLI command `bg_download_aria2c.php`.
  *
@@ -1940,6 +2079,30 @@ final class StatsCommand
 }
 
 namespace GDPlayer\Core;
+
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Parser\Parser;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Core\Security\SecurityBase;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\Core\CoreHelper;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Plugin\PluginHookManager;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Public API response builder for embed/download queries.
@@ -2155,6 +2318,31 @@ final class Filmstrip
 
 namespace GDPlayer\Core\Extractor;
 
+use CurlHandle;
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Core\Hosting\XVFSParser;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\Core\CoreHelper;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\SourceHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Helper\Web\HtmlDocument;
+use GDPlayer\Http\Fetcher\FetchResult;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\Fetcher\FetcherPool;
+use GDPlayer\Http\HttpResponseException;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\System\CloudflareProxy;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ServerRequestInterface;
+
 /**
  * Base class for the concrete per-host extractors.
  *
@@ -2334,6 +2522,21 @@ abstract class Extractor extends \GDPlayer\Helper\Core\CoreHelper
 }
 
 namespace GDPlayer\Core\Hosting;
+
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Extractor\Extractor;
+use GDPlayer\Helper\Core\CoreHelper;
+use GDPlayer\Helper\GDrive;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Helper\Web\HtmlDocument;
+use GDPlayer\Hosting\Ytdlp;
+use GDPlayer\Logging\Logger;
+use Throwable;
 
 /**
  * Video-host URL resolver.
@@ -2700,6 +2903,34 @@ final class YtdlpBridge extends \GDPlayer\Helper\Core\CoreHelper
 
 namespace GDPlayer\Core\Parser;
 
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Core;
+use GDPlayer\Core\Hosting\Hosting;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Enum\Dmca;
+use GDPlayer\Enum\VideoStatus;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\SmartTVDetector;
+use GDPlayer\Helper\SourceHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\Subtitle;
+use GDPlayer\Model\SubtitleManager;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoAlternative;
+use GDPlayer\Model\VideoHash;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Login;
+use Psr\Http\Message\ServerRequestInterface;
+use Sqids\Sqids;
+
 /**
  * Query parser that resolves a request into video metadata and sources.
  *
@@ -3019,6 +3250,31 @@ final class ParserSubtitles
 }
 
 namespace GDPlayer\Core\Player;
+
+use AAEncoder;
+use Detection\MobileDetect;
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Hosting\Hosting;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoAlternative;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Minify;
+use GDPlayer\Service\Theme\ThemeManager;
+use Psr\Http\Message\ServerRequestInterface;
+use Sqids\Sqids;
+use Tholu\Packer\Packer;
 
 /**
  * Embed and download page renderer.
@@ -3343,6 +3599,19 @@ final class PlayerTheme
 }
 
 namespace GDPlayer\Core\Security;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\Cache\CacheItem;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use Redis;
 
 /**
  * Encryption, URL tokenization and HMAC request-signature service.
@@ -3682,6 +3951,20 @@ abstract class SecurityBase
 }
 
 namespace GDPlayer\Database;
+
+use GDPlayer\Bootstrap\Lifecycle;
+use GDPlayer\Config\App;
+use GDPlayer\Database\MySQL\Migrate;
+use GDPlayer\Database\MySQL\Migration\MigrationRegistry;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\InstanceCache\DbCacheOrigin;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use PDO;
+use PDOStatement;
+use Pdo\Mysql;
+use Throwable;
 
 /**
  * Singleton PDO connection manager for the master and replica databases.
@@ -4141,6 +4424,15 @@ abstract class ModelHelper
 }
 
 namespace GDPlayer\Database\MySQL;
+
+use GDPlayer\Config\App;
+use GDPlayer\Database\ModelHelper;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Logging\Logger;
+use PDO;
+use RuntimeException;
+use Throwable;
 
 /**
  * Fluent schema builder for creating and altering tables during migration.
@@ -4660,6 +4952,9 @@ class Model extends \GDPlayer\Database\ModelHelper
 
 namespace GDPlayer\Database\MySQL\Migration;
 
+use GDPlayer\Database\MySQL\Migrate;
+use PDO;
+
 /**
  * Migration builders for the core tables.
  */
@@ -5158,6 +5453,9 @@ enum VideoStatus : int
 
 namespace GDPlayer\Extension;
 
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Logging\Logger;
+
 /**
  * JSON manifest owned by a theme/plugin (`theme.json` / `plugin.json`).
  *
@@ -5201,6 +5499,32 @@ interface UninstallHookInterface
 }
 
 namespace GDPlayer\External;
+
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\GDrive;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Helper\Web\HtmlDocument;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\Fetcher\FetcherPool;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\GDriveAuth;
+use GDPlayer\Model\GDriveMirror;
+use GDPlayer\Model\VideoHash;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\System\CloudflareProxy;
+use GeoIp2\Database\Reader;
+use GeoIp2\Exception\AddressNotFoundException;
+use PHPMailer\PHPMailer\PHPMailer;
+use Psr\Http\Message\ServerRequestInterface;
+use Redis;
+use Throwable;
+use ZipArchive;
 
 /**
  * AntiCaptcha API client for solving reCAPTCHA/hCaptcha challenges.
@@ -6073,6 +6397,34 @@ final class SubtitleJson
 
 namespace GDPlayer\Helper;
 
+use FilesystemIterator;
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Core;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\GDriveAuth;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Modules\AjaxBaseTrait;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\System\SystemInfo;
+use GDPlayer\Support\ProcessRunner;
+use Nyholm\Psr7\UploadedFile;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use ReflectionMethod;
+use Throwable;
+
 /**
  * Base controller for the Ajax endpoints.
  *
@@ -6722,6 +7074,18 @@ final class Validation
 
 namespace GDPlayer\Helper\Core;
 
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Hosting\Hosting;
+use GDPlayer\External\AntiCaptcha;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Service\HeadlessChrome\HeadlessChrome;
+use GDPlayer\Service\Minify;
+use GDPlayer\Service\System\CloudflareProxy;
+use JavascriptUnpacker\JavascriptUnpacker;
+use OviDigital\JsObjectToJson\JsConverter;
+
 /**
  * Shared base for every video-host extractor.
  *
@@ -6962,6 +7326,20 @@ final class CoreHelperServices
 
 namespace GDPlayer\Helper\Misc;
 
+use CurlHandle;
+use CurlShareHandle;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+
 /**
  * Miscellaneous helpers: cURL defaults, cache paths, content types and parsers.
  */
@@ -7150,6 +7528,22 @@ class MiscHelper
 }
 
 namespace GDPlayer\Helper\Security;
+
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Security\Security as CoreSecurity;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Login;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Browser, country, proxy/VPN and title blacklist rules.
@@ -7424,6 +7818,21 @@ class SecurityHelper
 
 namespace GDPlayer\Helper\Stream;
 
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\External\Maxmind;
+use GDPlayer\External\Proxy;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\Setting;
+use GDPlayer\Model\ViewLoadBalancer;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+
 final class StreamConfig
 {
     /**
@@ -7629,6 +8038,16 @@ class StreamHelper
 final class StreamTelemetry
 {
     /**
+     * Build the host stability ranking list for UI rendering (type/host fallback from the key,
+     * badge, sorted by score descending).
+     *
+     * @param array<string, mixed> $telemetryRaw raw data from getAllTelemetryFromDb()
+     * @return list<array<string, mixed>>
+     */
+    public static function buildHostRanking(array $telemetryRaw): array
+    {
+    }
+    /**
      * Flush accumulated host telemetry from RAM/Cache to tb_settings in database (Run periodically in background)
      * Key format in DB: host_telemetry_{loadBalancerId}_{type}_{vHost}
      *
@@ -7673,9 +8092,23 @@ final class StreamTelemetry
     public static function record(string $vHost, int $status, float $ttfb, float $connectTime, string $err = '', string $type = 'hls'): void
     {
     }
+    /**
+     * Bootstrap badge class based on the stability score & success rate.
+     *
+     * @param float $score Stability score 0..100.
+     * @param float $rate Success rate 0..100.
+     * @return string bootstrap badge class
+     */
+    public static function telemetryBadge(float $score, float $rate): string
+    {
+    }
 }
 
 namespace GDPlayer\Helper\Web;
+
+use DOMElement;
+use DiDom\Document;
+use Dom\Element;
 
 /**
  * Parses HTML with the spec-compliant `Dom\HTMLDocument` on PHP 8.4+ and with
@@ -7746,6 +8179,34 @@ interface ResponseFilterInterface
 }
 
 namespace GDPlayer\Hosting;
+
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Extractor\Extractor;
+use GDPlayer\Core\Hosting\XVFSParser;
+use GDPlayer\Core\Hosting\YetiShare;
+use GDPlayer\Core\Hosting\YtdlpBridge;
+use GDPlayer\External\GoogleDriveRestAPI;
+use GDPlayer\Helper\Core\CoreHelper;
+use GDPlayer\Helper\Core\CoreHelperOptions;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Helper\Web\HtmlDocument;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\Fetcher\FetcherPool;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\GDriveAuth;
+use GDPlayer\Model\GDriveQueue;
+use GDPlayer\Service\System\BinIntegrity;
+use GDPlayer\Service\System\CloudflareProxy;
+use GDPlayer\Support\ProcessRunner;
 
 /**
  * Video source extractor for Amazon (https://www.amazon.com).
@@ -8711,6 +9172,17 @@ final class YtdlpFormatParser
 
 namespace GDPlayer\Http;
 
+use ArrayAccess;
+use GDPlayer\Http\Request\RequestContext;
+use GDPlayer\Http\Response\ResponseEmitter;
+use Nyholm\Psr7Server\ServerRequestCreator;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\StreamInterface;
+use RuntimeException;
+use Throwable;
+
 /**
  * Access `Swoole\Coroutine::getContext()` without depending on the Swoole extension.
  *
@@ -8881,6 +9353,9 @@ final class State
 
 namespace GDPlayer\Http\Emitter;
 
+use GDPlayer\Logging\Logger;
+use Psr\Http\Message\ResponseInterface;
+
 /**
  * Emitter for SAPI (PHP-FPM, Apache, CLI server): headers + echo.
  *
@@ -8898,6 +9373,13 @@ final class SapiEmitter
 }
 
 namespace GDPlayer\Http\Fetcher;
+
+use CurlHandle;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Logging\Logger;
+use Throwable;
 
 /**
  * The result of one outgoing HTTP request.
@@ -9423,6 +9905,11 @@ trait FetcherTransportTrait
 
 namespace GDPlayer\Http\Request;
 
+use GDPlayer\Http\CoroutineStore;
+use GDPlayer\Http\State;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
 /**
  * Per-execution, runtime-aware request/response context.
  *
@@ -9488,6 +9975,20 @@ final class RequestContext
 }
 
 namespace GDPlayer\Http\Response;
+
+use Closure;
+use GDPlayer\Bootstrap\Lifecycle;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Emitter\SapiEmitter;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\HttpResponseException;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
 
 /**
  * Emits a PSR-7 response to the SAPI (headers and body).
@@ -9829,6 +10330,17 @@ final class StreamSink
 
 namespace GDPlayer\Logging;
 
+use Exception;
+use FilesystemIterator;
+use GDPlayer\Config\App;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Http\CoroutineStore;
+use GDPlayer\Http\Request\RequestContext;
+use GDPlayer\Http\State;
+use Psr\Http\Message\ServerRequestInterface;
+use SplFileInfo;
+
 /**
  * Structured JSON logger writing info and error channels to rotating log files.
  */
@@ -9894,6 +10406,26 @@ final class Logger
 }
 
 namespace GDPlayer\Model;
+
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Hosting\Hosting;
+use GDPlayer\Database\MySQL\Model;
+use GDPlayer\External\Subscene;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\SourceHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\Upload;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * Model for the Google Drive account authentication table (`tb_gdrive_auth`).
@@ -10363,6 +10895,25 @@ class ViewVideo extends \GDPlayer\Database\MySQL\Model
 
 namespace GDPlayer\Modules;
 
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Database\MySQL\Model;
+use GDPlayer\Enum\UserRole;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\PageCache;
+use Nyholm\Psr7\UploadedFile;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
 /**
  * Base controller for module Ajax endpoints (replacement for Helper\AjaxHelper).
  *
@@ -10787,6 +11338,12 @@ enum AuthMailText : string
 
 namespace GDPlayer\Modules\Auth\Controllers;
 
+use GDPlayer\Modules\Auth\Services\LoginService;
+use GDPlayer\Modules\Auth\Services\RegisterService;
+use GDPlayer\Modules\Auth\Services\ResetService;
+use GDPlayer\View\AbstractView;
+use Psr\Http\Message\ResponseInterface;
+
 /**
  * Pages login.php, register.php, reset-password.php.
  */
@@ -10803,6 +11360,26 @@ final class AuthPageController extends \GDPlayer\View\AbstractView
 }
 
 namespace GDPlayer\Modules\Auth\Services;
+
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Enum\UserRole;
+use GDPlayer\Enum\UserStatus;
+use GDPlayer\External\Mailer;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Model\Session;
+use GDPlayer\Model\User;
+use GDPlayer\Modules\Auth\AuthAdminPath;
+use GDPlayer\Modules\Auth\AuthMailText;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Login;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Page login.php: early branches, state redirect, form submit and logout.
@@ -11112,6 +11689,27 @@ final class ResetService
 
 namespace GDPlayer\Modules\Dashboard\Controllers;
 
+use DateTimeImmutable;
+use DateTimeZone;
+use GDPlayer\Config\App;
+use GDPlayer\Core\Hosting\Hosting;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Model\GDriveAuth;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\Stat;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Modules\AjaxCatalog;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\View\AbstractView;
+use Psr\Http\Message\ServerRequestInterface;
+use Throwable;
+use UAParser\Parser;
+
 /**
  * Dashboard widgets and statistics endpoint.
  *
@@ -11293,6 +11891,36 @@ final class DashboardController extends \GDPlayer\View\AbstractView
 }
 
 namespace GDPlayer\Modules\Frontend\Controllers;
+
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\API;
+use GDPlayer\Core\Core;
+use GDPlayer\Core\Hosting\Hosting;
+use GDPlayer\Core\Player\Player;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Core\Security\SecurityBase;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\Stream\StreamTelemetry;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoHash;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Login;
+use GDPlayer\View\AbstractView;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Sqids\Sqids;
+use Throwable;
 
 /**
  * /ads endpoint: random 300x300 PNG image, stored in cache then re-sent from cache.
@@ -11561,6 +12189,25 @@ final class TelemetryController extends \GDPlayer\View\AbstractView
 }
 
 namespace GDPlayer\Modules\GDrive\Controllers;
+
+use GDPlayer\Config\App;
+use GDPlayer\External\GoogleDriveRestAPI;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Model\GDriveAuth;
+use GDPlayer\Model\GDriveDuplicate;
+use GDPlayer\Model\GDriveMirror;
+use GDPlayer\Model\GDriveQueue;
+use GDPlayer\Model\Video;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Modules\AjaxCatalog;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\View\AbstractView;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Google Drive account management endpoint (list, add, edit, delete).
@@ -11887,6 +12534,21 @@ final class GDriveQueueAjaxController extends \GDPlayer\Modules\AbstractAjaxCont
 
 namespace GDPlayer\Modules\LoadBalancers\Controllers;
 
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\ViewLoadBalancer;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\View\AbstractView;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
 /**
  * Load balancer endpoint (list, delete, change status). Replacement for Ajax\LoadBalancerAjax.
  */
@@ -11950,6 +12612,17 @@ final class LoadBalancerController extends \GDPlayer\View\AbstractView
 
 namespace GDPlayer\Modules\Logs\Controllers;
 
+use FilesystemIterator;
+use GDPlayer\Config\App;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Platform;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\View\AbstractView;
+use Psr\Http\Message\ResponseInterface;
+
 /**
  * Page /administrator/log: log viewer + API endpoint (list/download/clear/delete/read).
  */
@@ -11965,6 +12638,31 @@ final class LogController extends \GDPlayer\View\AbstractView
 }
 
 namespace GDPlayer\Modules\Plugins\Controllers;
+
+use GDPlayer\Config\App;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\Plugins;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Background\Background;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\Plugin\PluginManager;
+use GDPlayer\Service\Plugin\PluginPageRegistry;
+use GDPlayer\Service\Plugin\PluginRouteSync;
+use GDPlayer\Service\ServerConfig\ServerConfigManager;
+use GDPlayer\Service\Sync\SyncAuth;
+use GDPlayer\Service\Upload;
+use GDPlayer\Support\ZipBuilder;
+use GDPlayer\View\AbstractView;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ResponseInterface;
+use Throwable;
+use ZipArchive;
 
 /**
  * Page /administrator/plugins/config: plugin-owned configuration page (views/backend/*.php),
@@ -12125,6 +12823,34 @@ final class PluginSyncController extends \GDPlayer\View\AbstractView
 
 namespace GDPlayer\Modules\PublicEndpoint\Controllers;
 
+use DateTimeImmutable;
+use GDPlayer\Config\App;
+use GDPlayer\Core\Core;
+use GDPlayer\Core\Hosting\Hosting;
+use GDPlayer\External\GoogleDriveRestAPI;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Model\GDriveAuth;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\Stat;
+use GDPlayer\Model\StatUA;
+use GDPlayer\Model\Subtitle;
+use GDPlayer\Model\SubtitleManager;
+use GDPlayer\Model\User;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoAlternative;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Modules\AjaxCatalog;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Upload;
+use Psr\Http\Message\ServerRequestInterface;
+use Sqids\Sqids;
+
 /**
  * Public (unauthenticated) endpoint for video/poster/subtitle actions.
  *
@@ -12281,6 +13007,11 @@ final class PublicAjaxController extends \GDPlayer\Modules\AbstractAjaxControlle
 
 namespace GDPlayer\Modules\Sessions\Controllers;
 
+use GDPlayer\Model\Session;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Service\SessionToken;
+use Psr\Http\Message\ServerRequestInterface;
+
 /**
  * User session endpoint (list, delete). Replacement for Ajax\SessionAjax.
  *
@@ -12321,6 +13052,40 @@ final class SessionAjaxController extends \GDPlayer\Modules\AbstractAjaxControll
 }
 
 namespace GDPlayer\Modules\Settings\Controllers;
+
+use FilesystemIterator;
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\TmpVideoSource;
+use GDPlayer\Model\User;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Modules\AjaxCatalog;
+use GDPlayer\Modules\Settings\Services\AssetProcessor;
+use GDPlayer\Modules\Settings\Services\HeaderParser;
+use GDPlayer\Modules\Settings\Services\PlayerOptionBuilder;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Background\Background;
+use GDPlayer\Service\HeadlessChrome\HeadlessChrome;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\PageCache;
+use GDPlayer\Service\ServerConfig\ServerConfigManager;
+use GDPlayer\Service\Theme\ThemeManager;
+use GDPlayer\View\AbstractView;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 
 /**
  * Admin settings endpoint (read, save, license, custom headers).
@@ -12539,6 +13304,22 @@ final class SettingSyncController extends \GDPlayer\View\AbstractView
 
 namespace GDPlayer\Modules\Settings\Services;
 
+use FilesystemIterator;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\Media\PhpIco;
+use GDPlayer\Service\Media\SimpleImage;
+use GDPlayer\Service\Upload;
+use Psr\Http\Message\UploadedFileInterface;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
+use Throwable;
+
 /**
  * PWA manifest, favicon and logo uploads of the site settings page.
  */
@@ -12642,6 +13423,38 @@ final class PlayerOptionBuilder
 }
 
 namespace GDPlayer\Modules\Stream\Controllers;
+
+use CurlHandle;
+use Done\Subtitles\Subtitles;
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Filmstrip;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\Response\StreamSink;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Service\EngineGate;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Media\SubtitleConverter;
+use GDPlayer\Service\Plugin\PluginManager;
+use GDPlayer\Stream\Master;
+use GDPlayer\Stream\Playlist\HLSParser;
+use GDPlayer\Stream\Playlist\MPDParser;
+use GDPlayer\Stream\Stream;
+use GDPlayer\View\AbstractView;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ResponseInterface;
 
 /**
  * Standby engine fallback: /stream-{seg,ts,vid}2 and /stream-{seg,ts,vid}3.
@@ -12753,6 +13566,18 @@ final class SubtitleController extends \GDPlayer\View\AbstractView
 
 namespace GDPlayer\Modules\Subtitles\Controllers;
 
+use GDPlayer\Config\App;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\SourceHelper;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Model\Subtitle;
+use GDPlayer\Model\SubtitleManager;
+use GDPlayer\Model\ViewSubtitleManager;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Modules\AjaxCatalog;
+use GDPlayer\Service\Upload;
+use Psr\Http\Message\ServerRequestInterface;
+
 /**
  * Subtitle library endpoint (list, upload, convert, delete).
  *
@@ -12855,6 +13680,41 @@ final class SubtitleAjaxController extends \GDPlayer\Modules\AbstractAjaxControl
 }
 
 namespace GDPlayer\Modules\System\Controllers;
+
+use Exception;
+use FilesystemIterator;
+use GDPlayer\Bootstrap\Lifecycle;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Database\Conn;
+use GDPlayer\Database\MigrationQueriesCreator;
+use GDPlayer\Enum\UserRole;
+use GDPlayer\External\Proxy;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoAlternative;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Background\Background;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\ServerConfig\ServerConfigManager;
+use GDPlayer\Service\System\SystemInfo;
+use GDPlayer\View\AbstractView;
+use PDO;
+use PDOException;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 
 /**
  * Admin-only endpoint for cache clearing and server status metrics.
@@ -13349,6 +14209,18 @@ final class PingController
 
 namespace GDPlayer\Modules\Themes\Controllers;
 
+use GDPlayer\Config\App;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\Sync\SyncAuth;
+use GDPlayer\Support\ZipBuilder;
+use GDPlayer\View\AbstractView;
+use Psr\Http\Message\ResponseInterface;
+use Throwable;
+
 /**
  * Endpoint /administrator/themes/sync: ping (folder contents stamp) & download (send ZIP).
  *
@@ -13368,6 +14240,22 @@ final class ThemeSyncController extends \GDPlayer\View\AbstractView
 }
 
 namespace GDPlayer\Modules\Users\Controllers;
+
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Enum\UserRole;
+use GDPlayer\External\Mailer;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Model\User;
+use GDPlayer\Model\ViewUser;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Login;
+use GDPlayer\View\AbstractView;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Page /administrator/profile (login required): view & change your own account data.
@@ -13489,6 +14377,40 @@ final class UserController extends \GDPlayer\View\AbstractView
 }
 
 namespace GDPlayer\Modules\Videos\Controllers;
+
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Hosting\Hosting;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Enum\VideoStatus;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\SourceHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\Stream\StreamTelemetry;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Model\GDriveMirror;
+use GDPlayer\Model\Subtitle;
+use GDPlayer\Model\SubtitleManager;
+use GDPlayer\Model\Video;
+use GDPlayer\Model\VideoAlternative;
+use GDPlayer\Model\VideoHash;
+use GDPlayer\Model\ViewVideo;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Modules\AjaxCatalog;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\Plugin\PluginHookManager;
+use GDPlayer\Service\Upload;
+use GDPlayer\View\AbstractView;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Sqids\Sqids;
 
 /**
  * Page dmca.php.
@@ -14082,6 +15004,38 @@ final class VideoSubtitleAjaxController extends \GDPlayer\Modules\AbstractAjaxCo
 
 namespace GDPlayer\Presentation;
 
+use AAEncoder;
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\HttpResponseException;
+use GDPlayer\Http\Request\RequestContext;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\Response\StreamSink;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\Minify;
+use GDPlayer\Service\Plugin\PluginHookManager;
+use GDPlayer\Service\Theme\ThemeManager;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Tholu\Packer\Packer;
+use Throwable;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
+use Twig\TwigFunction;
+
 /**
  * Twig-based template renderer for the frontend and backend views.
  */
@@ -14287,6 +15241,86 @@ class Views
 }
 
 namespace GDPlayer\Routing;
+
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\HttpResponseException;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Modules\AbstractAjaxController;
+use GDPlayer\Modules\Auth\Controllers\AuthPageController;
+use GDPlayer\Modules\Dashboard\Controllers\DashboardAjaxController;
+use GDPlayer\Modules\Dashboard\Controllers\DashboardController;
+use GDPlayer\Modules\Frontend\Controllers\AdController;
+use GDPlayer\Modules\Frontend\Controllers\ApiController;
+use GDPlayer\Modules\Frontend\Controllers\DirectController;
+use GDPlayer\Modules\Frontend\Controllers\EmbedController;
+use GDPlayer\Modules\Frontend\Controllers\PageController;
+use GDPlayer\Modules\Frontend\Controllers\RedirectController;
+use GDPlayer\Modules\Frontend\Controllers\TelemetryController;
+use GDPlayer\Modules\GDrive\Controllers\GDriveAccountAjaxController;
+use GDPlayer\Modules\GDrive\Controllers\GDriveFileAjaxController;
+use GDPlayer\Modules\GDrive\Controllers\GDriveFileController;
+use GDPlayer\Modules\GDrive\Controllers\GDriveMirrorAjaxController;
+use GDPlayer\Modules\GDrive\Controllers\GDrivePageController;
+use GDPlayer\Modules\GDrive\Controllers\GDriveQueueAjaxController;
+use GDPlayer\Modules\LoadBalancers\Controllers\LoadBalancerAjaxController;
+use GDPlayer\Modules\LoadBalancers\Controllers\LoadBalancerController;
+use GDPlayer\Modules\Logs\Controllers\LogController;
+use GDPlayer\Modules\Plugins\Controllers\PluginConfigController;
+use GDPlayer\Modules\Plugins\Controllers\PluginController;
+use GDPlayer\Modules\Plugins\Controllers\PluginInstallController;
+use GDPlayer\Modules\Plugins\Controllers\PluginSyncController;
+use GDPlayer\Modules\PublicEndpoint\Controllers\PublicAjaxController;
+use GDPlayer\Modules\Sessions\Controllers\SessionAjaxController;
+use GDPlayer\Modules\Settings\Controllers\SettingAjaxController;
+use GDPlayer\Modules\Settings\Controllers\SettingController;
+use GDPlayer\Modules\Settings\Controllers\SettingSyncController;
+use GDPlayer\Modules\Stream\Controllers\EngineFallbackController;
+use GDPlayer\Modules\Stream\Controllers\FilmstripController;
+use GDPlayer\Modules\Stream\Controllers\PosterController;
+use GDPlayer\Modules\Stream\Controllers\StreamController;
+use GDPlayer\Modules\Stream\Controllers\SubtitleController;
+use GDPlayer\Modules\Subtitles\Controllers\SubtitleAjaxController;
+use GDPlayer\Modules\System\Controllers\AdminApiController;
+use GDPlayer\Modules\System\Controllers\CacheController;
+use GDPlayer\Modules\System\Controllers\CronProxyController;
+use GDPlayer\Modules\System\Controllers\ForbiddenController;
+use GDPlayer\Modules\System\Controllers\HealthController;
+use GDPlayer\Modules\System\Controllers\MigrationController;
+use GDPlayer\Modules\System\Controllers\PingController;
+use GDPlayer\Modules\Themes\Controllers\ThemeSyncController;
+use GDPlayer\Modules\Users\Controllers\ProfileController;
+use GDPlayer\Modules\Users\Controllers\UserAjaxController;
+use GDPlayer\Modules\Users\Controllers\UserController;
+use GDPlayer\Modules\Videos\Controllers\DmcaController;
+use GDPlayer\Modules\Videos\Controllers\VideoAjaxController;
+use GDPlayer\Modules\Videos\Controllers\VideoController;
+use GDPlayer\Modules\Videos\Controllers\VideoExportAjaxController;
+use GDPlayer\Modules\Videos\Controllers\VideoImportAjaxController;
+use GDPlayer\Presentation\Views;
+use GDPlayer\Routing\Middleware\AdminAuthMiddleware;
+use GDPlayer\Routing\Middleware\AjaxAuthMiddleware;
+use GDPlayer\Routing\Middleware\AjaxCorsMiddleware;
+use GDPlayer\Service\EngineGate;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\Plugin\PluginApiBridge;
+use GDPlayer\Service\Plugin\PluginViewRegistry;
+use GDPlayer\Service\Theme\ThemeManager;
+use GDPlayer\View\AbstractView;
+use GDPlayer\View\ErrorPageView;
+use GDPlayer\View\ViewInterface;
+use GDPlayer\View\ViewResolver;
+use League\Route\Http\Exception\HttpExceptionInterface;
+use League\Route\Route;
+use League\Route\RouteGroup;
+use League\Route\Router as LeagueRouter;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Throwable;
 
 /**
  * Ajax route table data (REST modules and public modules).
@@ -14804,6 +15838,19 @@ final class RouterOwnership
 
 namespace GDPlayer\Routing\Middleware;
 
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Routing\RouteTable;
+use GDPlayer\Service\Login;
+use GDPlayer\Service\Sync\SyncAuth;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
 /**
  * Login required; admin (role 0) for routes that need full rights.
  *
@@ -14892,6 +15939,35 @@ final class AjaxCorsMiddleware implements \Psr\Http\Server\MiddlewareInterface
 }
 
 namespace GDPlayer\Service;
+
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Database\Conn;
+use GDPlayer\Enum\UserRole;
+use GDPlayer\Enum\UserStatus;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\Plugins;
+use GDPlayer\Model\Session;
+use GDPlayer\Model\User;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Routing\RouteTable;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\InstanceCache\InstanceCacheLock;
+use GDPlayer\Service\Plugin\PluginManager;
+use GDPlayer\Stream\Master;
+use PDO;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
+use Throwable;
 
 /**
  * Stream engine gate (Swoole = suffix 2, RoadRunner = suffix 3) against the server configuration.
@@ -15456,6 +16532,26 @@ final class Upload
 
 namespace GDPlayer\Service\Background;
 
+use Exception;
+use GDPlayer\Bootstrap\Lifecycle;
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Platform;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\LoadBalancer;
+use GDPlayer\Model\Plugins;
+use GDPlayer\Model\VideoSource;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Plugin\PluginManager;
+use GDPlayer\Support\ProcessRunner;
+
 /**
  * Background task runner and system-activity monitor.
  *
@@ -15768,6 +16864,16 @@ class ProcessControl
 }
 
 namespace GDPlayer\Service\Cache;
+
+use DateInterval;
+use DateTimeImmutable;
+use DateTimeInterface;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\InstanceCache\InstanceCacheException;
+use Redis;
+use Throwable;
+use UnexpectedValueException;
 
 /**
  * A single cache entry: value, TTL, and tag list.
@@ -16186,6 +17292,32 @@ final class RedisSerializer
 }
 
 namespace GDPlayer\Service\HeadlessChrome;
+
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Platform;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Logging\Logger as LoggingLogger;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\System\PortChecker;
+use GDPlayer\Support\ProcessRunner;
+use HeadlessChromium\Browser;
+use HeadlessChromium\BrowserFactory;
+use HeadlessChromium\Communication\Connection;
+use HeadlessChromium\Communication\Message;
+use HeadlessChromium\Dom\Dom;
+use HeadlessChromium\Page;
+use Monolog\Handler\StreamHandler;
+use Monolog\Level;
+use Monolog\Logger;
+use ReflectionClass;
+use ReflectionProperty;
+use Throwable;
 
 /**
  * Browser and persistent browser URL creation.
@@ -16648,6 +17780,16 @@ final class HeadlessChromeException extends \Exception
 
 namespace GDPlayer\Service\InstanceCache;
 
+use DateInterval;
+use DateTimeInterface;
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Http\CoroutineStore;
+use GDPlayer\Service\Cache\CacheItem;
+use GDPlayer\Service\Cache\RedisCache;
+use Redis;
+
 /**
  * Records whether a request read its database data from cache or had to query.
  *
@@ -16929,6 +18071,11 @@ final class InstanceCacheStore
 
 namespace GDPlayer\Service\Media;
 
+use GDPlayer\Config\App;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Logging\Logger;
+use GdImage;
+
 /**
  * Generates multi-size .ico favicon files from a source image.
  */
@@ -17076,6 +18223,38 @@ final class SubtitleConverter
 }
 
 namespace GDPlayer\Service\Plugin;
+
+use Exception;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Database\Conn;
+use GDPlayer\Extension\ExtensionManifest;
+use GDPlayer\Extension\UninstallHookInterface;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Hook\HookInterface;
+use GDPlayer\Hook\ResponseFilterInterface;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\PluginRoutes;
+use GDPlayer\Model\Plugins;
+use GDPlayer\Modules\Frontend\Controllers\ApiController;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\EngineGate;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\Sync\SyncAuth;
+use GDPlayer\Service\Sync\SyncDownloader;
+use GDPlayer\View\ViewInterface;
+use PDO;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
+use Throwable;
+use ZipArchive;
 
 /**
  * Bridge from plugin API routes (plugins/api) to the core router.
@@ -17518,6 +18697,17 @@ final class PluginViewRegistry
 
 namespace GDPlayer\Service\ServerConfig;
 
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\State;
+use GDPlayer\Model\Plugins;
+use GDPlayer\Model\Setting;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+
 /**
  * Penyusunan dan pembandingan urutan konfigurasi.
  */
@@ -17699,6 +18889,13 @@ final class ServerConfigManager
 
 namespace GDPlayer\Service\Sync;
 
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Request;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Logging\Logger;
+use Psr\Http\Message\ServerRequestInterface;
+
 /**
  * Replaces the `&secure=SECURE_SALT` query parameter (SEC-SECRET-002): the salt is a shared
  * key, so it must never travel in a URL that lands in access logs, proxy logs or Referer.
@@ -17808,6 +19005,19 @@ final class SyncDownloader
 }
 
 namespace GDPlayer\Service\System;
+
+use CurlHandle;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\Platform;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Support\ProcessRunner;
+use Redis;
+use Socket;
+use Throwable;
 
 /**
  * Records the sha256 of `yt-dlp`/`aria2c` on first use and refuses a later replacement
@@ -18124,6 +19334,17 @@ final class SystemInfo
 
 namespace GDPlayer\Service\Theme;
 
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\Sync\SyncAuth;
+use GDPlayer\Service\Sync\SyncDownloader;
+use Throwable;
+use ZipArchive;
+
 /**
  * Theme discovery, activation and synchronization service.
  *
@@ -18285,6 +19506,45 @@ final class ThemeManager
 }
 
 namespace GDPlayer\Stream;
+
+use CurlHandle;
+use GDPlayer\Config\App;
+use GDPlayer\Config\Config;
+use GDPlayer\Core\Core;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\External\GoogleDriveRestAPI;
+use GDPlayer\External\Maxmind;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Platform;
+use GDPlayer\Helper\Request;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\SmartTVDetector;
+use GDPlayer\Helper\SourceHelper;
+use GDPlayer\Helper\Stream\StreamConfig;
+use GDPlayer\Helper\Stream\StreamHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Fetcher\Fetcher;
+use GDPlayer\Http\HttpResponseException;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\Response\StreamAborted;
+use GDPlayer\Http\Response\StreamSink;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Model\VideoHash;
+use GDPlayer\Presentation\Views;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Service\System\CloudflareProxy;
+use GDPlayer\Stream\Cache\StreamCache;
+use GDPlayer\Stream\Cache\StreamCacheService;
+use GDPlayer\Stream\Http\StreamGuardService;
+use GDPlayer\Stream\Http\StreamParser;
+use GDPlayer\Stream\Playlist\HLS;
+use GDPlayer\Stream\Playlist\MPD;
+use GDPlayer\View\ErrorPageView;
+use Psr\Http\Message\ServerRequestInterface;
+use Throwable;
 
 /**
  * Stream handler for serving local files with Range support.
@@ -18813,6 +20073,22 @@ trait StreamStateTrait
 
 namespace GDPlayer\Stream\Cache;
 
+use Closure;
+use GDPlayer\Config\App;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Platform;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\SourceHelper;
+use GDPlayer\Http\Fetcher\FetchResult;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\Response\StreamSink;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Stream\Http\StreamGuardService;
+use GDPlayer\Stream\LocalFile;
+use GDPlayer\Stream\Stream;
+
 /**
  * Cache-file plumbing for {@see Stream}: tmp file creation, promotion policy,
  * cache key.
@@ -18924,6 +20200,20 @@ final class StreamCacheService
 }
 
 namespace GDPlayer\Stream\Http;
+
+use GDPlayer\Config\App;
+use GDPlayer\Config\BinFile;
+use GDPlayer\Core\Security\Security;
+use GDPlayer\Helper\Misc\MiscHelper;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamGuard;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\State;
+use GDPlayer\Logging\Logger;
+use GDPlayer\Service\InstanceCache\InstanceCache;
+use GDPlayer\Support\ProcessRunner;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * Retries a playlist upstream through the cURL CLI when PHP cURL produced no usable response.
@@ -19244,6 +20534,18 @@ trait StreamParserSupport
 
 namespace GDPlayer\Stream\Playlist;
 
+use GDPlayer\Config\App;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Helper\Security\SecurityHelper;
+use GDPlayer\Helper\Stream\StreamHelper;
+use GDPlayer\Helper\StringUtil;
+use GDPlayer\Helper\Validation;
+use GDPlayer\Http\Response\StreamSink;
+use GDPlayer\Service\EngineGate;
+use GDPlayer\Stream\Http\CurlCliRunner;
+use GDPlayer\Stream\Http\StreamParser;
+use GDPlayer\Stream\Stream;
+
 /**
  * HLS (m3u8) playlist stream handler.
  */
@@ -19542,6 +20844,14 @@ abstract class PlaylistServer extends \GDPlayer\Stream\Stream
 
 namespace GDPlayer\Support;
 
+use FilesystemIterator;
+use GDPlayer\Helper\FileSystem;
+use GDPlayer\Logging\Logger;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
+use ZipArchive;
+
 /**
  * The single gateway for starting external processes.
  *
@@ -19662,6 +20972,17 @@ final class ZipBuilder
 }
 
 namespace GDPlayer\View;
+
+use GDPlayer\Extension\ExtensionManifest;
+use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
+use GDPlayer\Http\Response\StreamSink;
+use GDPlayer\Presentation\HTML;
+use GDPlayer\Service\Login;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Throwable;
 
 /**
  * Base class for HTML views.
