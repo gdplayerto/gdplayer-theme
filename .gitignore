@@ -4,11 +4,8 @@
 !/frontend
 !/src
 !/tests
-/logs/*.log
+/logs/
 
-# Folder logs tooling tetap ada di repo (phpstan/phpcs menulis ke sini); isinya diabaikan.
-!/logs/
-!/logs/.gitkeep
 /coverage-clover.xml
 /.scannerwork/
 

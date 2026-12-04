@@ -74,7 +74,7 @@
 		],
 		"test": [
 			"@php -r \"is_dir('logs') || mkdir('logs', 0777, true);\"",
-			"@php -d xdebug.mode=off -d opcache.save_comments=1 -d memory_limit=16G vendor/bin/phpunit --configuration phpunit.xml.dist --no-coverage > logs/phpunit_errors.log"
+			"@php -d xdebug.mode=off -d opcache.save_comments=1 -d memory_limit=16G vendor/bin/phpunit --configuration phpunit.xml.dist --no-coverage > logs/phpunit_test.log"
 		],
 		"test:coverage": [
 			"@php -r \"is_dir('logs') || mkdir('logs', 0777, true);\"",
@@ -82,28 +82,28 @@
 		],
 		"sonar": [
 			"@php -r \"is_dir('logs') || mkdir('logs', 0777, true);\"",
-			"sonar-scanner > logs/sonar_errors.log"
+			"sonar-scanner > logs/sonar.log"
 		],
 		"php-cs-fixer": [
 			"@php -r \"is_dir('logs') || mkdir('logs', 0777, true);\"",
-			"php-cs-fixer fix --config=.php-cs-fixer.dist.php --verbose > logs/php-cs-fixer_errors.log"
+			"php-cs-fixer fix --config=.php-cs-fixer.dist.php --verbose > logs/php-cs-fixer.log"
 		],
 		"phpcs": [
 			"@php -r \"is_dir('logs') || mkdir('logs', 0777, true);\"",
-			"phpcs src backend frontend --parallel=16 > logs/phpcs_errors.log"
+			"phpcs src backend frontend --parallel=16 > logs/phpcs.log"
 		],
 		"semgrep": [
 			"@php -r \"is_dir('logs') || mkdir('logs', 0777, true);\"",
-			"semgrep --config .semgrep/gdplayer.yml --metrics=off --error src backend frontend > logs/semgrep_errors.log"
+			"semgrep --config .semgrep/gdplayer.yml --metrics=off --error src backend frontend > logs/semgrep.log"
 		],
 		"phpstan": [
 			"@php -r \"is_dir('logs') || mkdir('logs', 0777, true);\"",
-			"@php -d opcache.enable_cli=0 vendor/phpstan/phpstan/phpstan.phar analyse --memory-limit 16G --no-progress > logs/phpstan_errors.log"
+			"@php -d opcache.enable_cli=0 vendor/phpstan/phpstan/phpstan.phar analyse --memory-limit 16G --no-progress > logs/phpstan.log"
 		],
 		"gate": [
 			"@php -r \"is_dir('logs') || mkdir('logs', 0777, true);\"",
-			"@php scripts/check_superglobals.php > logs/gate_errors.log",
-			"@php scripts/check_exit.php >> logs/gate_errors.log"
+			"@php scripts/check_superglobals.php > logs/gate_superglobals.log",
+			"@php scripts/check_exit.php >> logs/gate_exit.log"
 		],
 		"dev": [
 			"composer php-cs-fixer",
