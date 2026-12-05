@@ -133,6 +133,12 @@
                                                 <span class="text-bold text-success">Improved</span> Stored information is refreshed at slightly different times instead of all at once, so the site no longer slows down when a batch of it expires together.
                                             </li>
                                             <li>
+                                                <span class="text-bold text-success">Improved</span> Video titles in other scripts, such as Chinese, Japanese, Korean and Thai, now get readable links, and accented letters are simplified the same way on every server.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-success">Improved</span> Every page now reads the site settings once per request, so it answers a little faster.
+                                            </li>
+                                            <li>
                                                 <span class="text-bold text-danger">Removed</span> Removed the Hello plugin's own settings page; the main settings page already lets you turn it on and off.
                                             </li>
                                             <li>
@@ -290,6 +296,15 @@
                                             </li>
                                             <li>
                                                 <span class="text-bold text-primary">Fixed</span> The panel no longer asks for the extra-apps list for users who cannot see that window.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Starting a background download twice no longer makes it hang; the second attempt is skipped.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Video playback no longer stops after five minutes.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Extra pages that only need a signed-in user, not an administrator, now load for signed-in users instead of being refused by the panel guard.
                                             </li>
                                         </ol>
                                         <h5 class="mt-4 mb-2">Moving your settings (4.8.x to 5.0.0)</h5>
