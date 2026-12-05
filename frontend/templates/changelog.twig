@@ -282,6 +282,15 @@
                                             <li>
                                                 <span class="text-bold text-primary">Fixed</span> A server engine that was never started from the panel stays switched off instead of starting by itself.
                                             </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Normal users were refused with a forbidden error on the dashboard lists, the video list and the subtitle manager; these pages now load for every signed-in user.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The dashboard counts for recent and popular videos, countries and browsers failed on some database setups; they now load correctly.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The panel no longer asks for the extra-apps list for users who cannot see that window.
+                                            </li>
                                         </ol>
                                         <h5 class="mt-4 mb-2">Moving your settings (4.8.x to 5.0.0)</h5>
                                         <p>Copy the example settings file to .env and fill it in from the old settings. The names are unchanged, so the old name is the new name. BASE_DIR is filled in automatically and is not a setting; EXTRA_IP, DB_MASTER, DB_REPLICA, REDIS_CONFIG and DNS_SERVERS are written as JSON with text values.</p>
