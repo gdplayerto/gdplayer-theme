@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.0.2] - 2026-12-03
+## [0.0.2] - 2026-12-05
 
 ### Added
 - Added a reusable price card used on the buy pages.
@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added sitemap response headers through the core response emitter, so they also work under long-running runtimes.
 
 ### Changed
+- Updated the changelog page with the latest release notes, including the shared service control panel and the Docker improvements.
 - Improved the changelog page: it now mirrors the core and plugin release notes, including the plugin and theme sync improvements and the settings migration table for 5.0.0.
 - Improved the additional-features purchase page with a section for the premium plugins.
 - Improved frontend assets: stylesheet version bump, a download page template and patch release notes.

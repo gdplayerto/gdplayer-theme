@@ -73,6 +73,9 @@
                                                 <span class="text-bold text-success">Added</span> Upgrading from 4.8.x now carries your existing settings over automatically the first time the site starts.
                                             </li>
                                             <li>
+                                                <span class="text-bold text-success">Added</span> The service control panel is now shared, so any plugin that runs a service can show the same buttons, console and tooltips.
+                                            </li>
+                                            <li>
                                                 <span class="text-bold text-success">Improved</span> Replies from the Swoole and RoadRunner servers now carry their status, headers and cookies the proper way.
                                             </li>
                                             <li>
@@ -137,6 +140,15 @@
                                             </li>
                                             <li>
                                                 <span class="text-bold text-success">Improved</span> Every page now reads the site settings once per request, so it answers a little faster.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-success">Improved</span> Choosing a load balancer now checks that server's live service state, and the service buttons and console follow the reply.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-success">Improved</span> Service control buttons now show a short tooltip explaining what each one does.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-success">Improved</span> The Docker installer now keeps the stream engine running after the container restarts, reloads the web server when proxy rules change, and repairs file permissions on start-up.
                                             </li>
                                             <li>
                                                 <span class="text-bold text-danger">Removed</span> Removed the Hello plugin's own settings page; the main settings page already lets you turn it on and off.
@@ -308,6 +320,15 @@
                                             </li>
                                             <li>
                                                 <span class="text-bold text-primary">Fixed</span> The site now runs correctly on newer hosting PHP versions.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Stopping the stream engine from the panel no longer lets the container start it again.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The background worker now starts even when its runtime folder was copied with read-only permissions.
+                                            </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> Streams now use the installed server engine on nginx setups that write the proxy rule in the short form.
                                             </li>
                                         </ol>
                                         <h5 class="mt-4 mb-2">Moving your settings (4.8.x to 5.0.0)</h5>
