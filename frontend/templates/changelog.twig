@@ -306,6 +306,9 @@
                                             <li>
                                                 <span class="text-bold text-primary">Fixed</span> Extra pages that only need a signed-in user, not an administrator, now load for signed-in users instead of being refused by the panel guard.
                                             </li>
+                                            <li>
+                                                <span class="text-bold text-primary">Fixed</span> The site now runs correctly on newer hosting PHP versions.
+                                            </li>
                                         </ol>
                                         <h5 class="mt-4 mb-2">Moving your settings (4.8.x to 5.0.0)</h5>
                                         <p>Copy the example settings file to .env and fill it in from the old settings. The names are unchanged, so the old name is the new name. BASE_DIR is filled in automatically and is not a setting; EXTRA_IP, DB_MASTER, DB_REPLICA, REDIS_CONFIG and DNS_SERVERS are written as JSON with text values.</p>
