@@ -7,6 +7,12 @@
 
 Official GDPlayer Theme v1 for the **GDPlayer** application.
 
+## Continuous integration
+
+The quality gates run on PHP 8.1 through 8.6. On PHP 8.6, PHP-CS-Fixer and PHPUnit
+currently fail and are therefore not run on that version; the remaining checks
+(PHPStan, PHPCS, the security gates and Semgrep) still run.
+
 ---
 
 ## 📋 Theme Installation Guide

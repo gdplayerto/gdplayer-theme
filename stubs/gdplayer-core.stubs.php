@@ -1399,6 +1399,7 @@ use GDPlayer\Database\Conn;
 use GDPlayer\Helper\Security\SecurityHelper;
 use GDPlayer\Http\Emitter\SapiEmitter;
 use GDPlayer\Http\HttpFactory;
+use GDPlayer\Http\Response\ResponseEmitter;
 use GDPlayer\Http\Response\ResponsePolicy;
 use GDPlayer\Http\State;
 use GDPlayer\Logging\Logger;
@@ -6418,6 +6419,7 @@ use GDPlayer\Modules\AjaxBaseTrait;
 use GDPlayer\Service\InstanceCache\InstanceCache;
 use GDPlayer\Service\System\SystemInfo;
 use GDPlayer\Support\ProcessRunner;
+use Normalizer;
 use Nyholm\Psr7\UploadedFile;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -6602,6 +6604,18 @@ final class FileSystem
      * @return bool true when the file now sits at the destination
      */
     public static function hasRenamed(string $from, string $to): bool
+    {
+    }
+    /**
+     * Create a directory when missing and make it writable by the current user.
+     *
+     * Directories copied into a container from a Windows host often land as 0555,
+     * which blocks runtime files (PID/lock) even when the process owns them.
+     *
+     * @param string $dir directory path
+     * @return bool true when the directory exists and is writable
+     */
+    public static function hasWritableDir(string $dir): bool
     {
     }
     /**
@@ -6894,8 +6908,8 @@ final class StringUtil
     /**
      * High-ASCII transliteration map, read from the bundled resource on first use.
      *
-     * Rebuilding it per call costs ~115 us (a file read plus array_filter), which shows up
-     * on every slug generated for a video title.
+     * Rebuilding it per call costs ~115 us (a file read plus array_filter), so it is cached
+     * for the lifetime of the process.
      *
      * @var null|array<string,string>
      */
@@ -7002,8 +7016,9 @@ final class StringUtil
     /**
      * Convert arbitrary text into a URL slug.
      *
-     * Transliterates high ASCII characters through the bundled character map, collapses everything that
-     * is not a letter or digit into the delimiter, then truncates the result to 240 characters.
+     * Normalizes to NFC when intl is available, transliterates high ASCII characters through the
+     * bundled character map, collapses everything that is not a letter, mark, or digit into the
+     * delimiter, then truncates the result to 240 characters.
      *
      * @param string $str source text
      * @param string $delimiter separator placed between words
@@ -10024,9 +10039,10 @@ class ResponseEmitter
      * (or error page) that forgot CORS cannot produce a browser-blocking reply.
      *
      * @param ResponseInterface $response response to complete
+     * @param null|string $origin caller-resolved CORS origin; null reads it from config
      * @return ResponseInterface response with CORS headers when they are missing
      */
-    public static function applyCorsHeaders(\Psr\Http\Message\ResponseInterface $response): \Psr\Http\Message\ResponseInterface
+    public static function applyCorsHeaders(\Psr\Http\Message\ResponseInterface $response, ?string $origin = null): \Psr\Http\Message\ResponseInterface
     {
     }
     /**
@@ -10038,9 +10054,10 @@ class ResponseEmitter
      * @param ResponseInterface $response base response
      * @param bool $enableCache true for responses that may be cached
      * @param int $cacheMaxAge max-age when caching is enabled
+     * @param null|string $origin caller-resolved CORS origin; null reads it from config
      * @return ResponseInterface response with default headers
      */
-    public static function applyDefaultHeaders(\Psr\Http\Message\ResponseInterface $response, bool $enableCache = false, int $cacheMaxAge = 3600): \Psr\Http\Message\ResponseInterface
+    public static function applyDefaultHeaders(\Psr\Http\Message\ResponseInterface $response, bool $enableCache = false, int $cacheMaxAge = 3600, ?string $origin = null): \Psr\Http\Message\ResponseInterface
     {
     }
     /**
@@ -10171,6 +10188,19 @@ class ResponseEmitter
     {
     }
     /**
+     * Resolve the CORS origin from values the caller already loaded.
+     *
+     * The kernel reads both settings once per request; passing them here keeps the response
+     * policy at ~7 us instead of paying two extra cache reads (~70 us) on every request.
+     *
+     * @param mixed $disableValidation `disable_validation` setting value
+     * @param mixed $mainSite `main_site` setting value
+     * @return string origin sent to the browser
+     */
+    public static function resolveCorsOrigin(mixed $disableValidation, mixed $mainSite): string
+    {
+    }
+    /**
      * Set one header on the PSR-7 context (if any) and on the SAPI (if not yet sent).
      *
      * The PSR-7 sink is used by long-running runtimes (Swoole/RoadRunner) so headers
@@ -10227,9 +10257,10 @@ final class ResponsePolicy
      * a HEAD request gets an empty 200 typed for the streaming routes (or DASH XML for `mpd/`).
      *
      * @param ServerRequestInterface $request active request
+     * @param null|string $origin caller-resolved CORS origin; null reads it from config
      * @return ResponseInterface|null early response; null when the request continues to the router
      */
-    public static function earlyResponse(\Psr\Http\Message\ServerRequestInterface $request): ?\Psr\Http\Message\ResponseInterface
+    public static function earlyResponse(\Psr\Http\Message\ServerRequestInterface $request, ?string $origin = null): ?\Psr\Http\Message\ResponseInterface
     {
     }
     /**
@@ -10248,9 +10279,10 @@ final class ResponsePolicy
      * Mimic the SAPI default: a response without an explicit Content-Type is sent as text/html UTF-8.
      *
      * @param ResponseInterface $response dispatched response
+     * @param null|string $origin caller-resolved CORS origin; null reads it from config
      * @return ResponseInterface response with Content-Type filled in
      */
-    public static function withDefaultContentType(\Psr\Http\Message\ResponseInterface $response): \Psr\Http\Message\ResponseInterface
+    public static function withDefaultContentType(\Psr\Http\Message\ResponseInterface $response, ?string $origin = null): \Psr\Http\Message\ResponseInterface
     {
     }
 }
@@ -15174,6 +15206,34 @@ final class HTML
 }
 
 /**
+ * Register the Twig helpers shared by every template directory.
+ */
+final class TwigFunctions
+{
+    /**
+     * @param callable $renderSlot renders a named plugin slot widget
+     */
+    public static function register(\Twig\Environment $env, callable $renderSlot): void
+    {
+    }
+}
+
+/**
+ * Resolve absolute template paths directly, so a fragment loaded from another directory can
+ * still be included: Twig 3.31 rejects a TemplateWrapper that is not owned by the rendering
+ * Environment.
+ */
+final class TwigLoader extends \Twig\Loader\FilesystemLoader
+{
+    /**
+     * @param bool $throw
+     */
+    protected function findTemplate(string $name, bool $throw = true): ?string
+    {
+    }
+}
+
+/**
  * View layer helpers for rendering pages and dispatching Ajax controllers.
  */
 class Views
@@ -15332,6 +15392,15 @@ use Throwable;
  */
 final class AjaxRouteTable
 {
+    /**
+     * Ajax modules that only need a login (controller `REQUIRE_ADMIN = false`).
+     *
+     * Their route guard must not require admin, otherwise a normal user gets a 403 from the
+     * middleware before the controller can apply its per-user scoping.
+     *
+     * @var string[]
+     */
+    private const ADMIN_AJAX_LOGIN_MODULES = ['/ajax/dashboard', '/ajax/subtitles', '/ajax/videos', '/ajax/videos-export', '/ajax/videos-import'];
     /** Ajax modules with no login guard (public endpoints): the auth middleware is skipped. */
     private const ADMIN_AJAX_PUBLIC_MODULES = ['/ajax/public'];
     /**
@@ -15342,6 +15411,14 @@ final class AjaxRouteTable
      * @var array<string, array{0: class-string<AbstractAjaxController>, 1: string[], 2: bool}>
      */
     private const ADMIN_AJAX_REST_MODULES = ['/ajax/admin-api' => [\GDPlayer\Modules\System\Controllers\AdminApiController::class, ['clearLoadBalancer', 'clearVideoCache', 'serverStatus'], false], '/ajax/dashboard' => [\GDPlayer\Modules\Dashboard\Controllers\DashboardAjaxController::class, ['popularASN', 'popularBrowsers', 'popularCountries', 'popularVideos', 'recentVideos', 'serversStatus', 'videosStatus', 'views'], false], '/ajax/gdrive-accounts' => [\GDPlayer\Modules\GDrive\Controllers\GDriveAccountAjaxController::class, ['delete', 'updateBypass', 'updateStatus'], true], '/ajax/gdrive-backup-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveMirrorAjaxController::class, ['delete'], true], '/ajax/gdrive-backup-queue' => [\GDPlayer\Modules\GDrive\Controllers\GDriveQueueAjaxController::class, ['copy', 'delete'], true], '/ajax/gdrive-files' => [\GDPlayer\Modules\GDrive\Controllers\GDriveFileAjaxController::class, ['createDataList', 'createNewFolder', 'delete', 'deleteMirror', 'gdriveImport', 'getSharedDrives', 'removeDuplicateFiles', 'removeDuplicateFilesByData', 'renameFileFolder', 'updateStatus'], true], '/ajax/load-balancers' => [\GDPlayer\Modules\LoadBalancers\Controllers\LoadBalancerAjaxController::class, ['delete', 'updateStatus'], true], '/ajax/profile' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/ajax/public' => [\GDPlayer\Modules\PublicEndpoint\Controllers\PublicAjaxController::class, ['checkEmail', 'checkUsername', 'clearVideoCache', 'createPlayer', 'gdriveBypassLimit', 'getLoadBalancerList', 'isPublicRequestValid', 'saveBulkProcess', 'statCounter'], false], '/ajax/sessions' => [\GDPlayer\Modules\Sessions\Controllers\SessionAjaxController::class, ['delete'], true], '/ajax/settings' => [\GDPlayer\Modules\Settings\Controllers\SettingAjaxController::class, ['clearAllCache', 'clearHtmlCache', 'clearLoadBalancer', 'clearSettingsCache', 'clearVideosCache', 'clearVideosFiles', 'createCustomVast', 'hasDeletedCacheTmpDir', 'deleteCustomVast', 'disableBlacklistedVideos', 'getDependencies', 'hideExtDialog', 'resetHosts', 'saveLicense'], false], '/ajax/subtitles' => [\GDPlayer\Modules\Subtitles\Controllers\SubtitleAjaxController::class, ['delete', 'getHosts', 'migrate', 'rename', 'uploadSubtitle'], true], '/ajax/users' => [\GDPlayer\Modules\Users\Controllers\UserAjaxController::class, ['delete', 'editEmail', 'editUsername', 'sendConfirmationEmail'], true], '/ajax/videos' => [\GDPlayer\Modules\Videos\Controllers\VideoAjaxController::class, ['delete', 'deleteByHostnames', 'deleteSubtitle', 'dmcaTakedown', 'editSubtitle', 'getAlternatives', 'getServer', 'getSubtitles', 'removePoster', 'rename', 'renameMulti', 'searchSubtitles', 'updateStatus'], true], '/ajax/videos-export' => [\GDPlayer\Modules\Videos\Controllers\VideoExportAjaxController::class, ['exportAsCSV'], false], '/ajax/videos-import' => [\GDPlayer\Modules\Videos\Controllers\VideoImportAjaxController::class, ['importVideosBatch'], false]];
+    /**
+     * Ajax modules that only require a login, with administrator prefixes resolved at runtime.
+     *
+     * @return string[]
+     */
+    public static function ajaxLoginModules(): array
+    {
+    }
     /**
      * Ajax modules without a login guard, with administrator prefixes resolved at runtime.
      *
@@ -15651,6 +15728,14 @@ final class RouteTable
      * @return string prefix with a leading slash, no trailing slash (e.g. `/administrator`)
      */
     public static function adminPrefix(): string
+    {
+    }
+    /**
+     * Ajax modules whose controller only needs a login (no admin), prefixes resolved.
+     *
+     * @return string[]
+     */
+    public static function ajaxLoginModules(): array
     {
     }
     /**
